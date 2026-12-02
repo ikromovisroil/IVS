@@ -9,6 +9,8 @@ const DAY = 24 * 60 * 60 * 1000
 export interface EmployeeRow {
   id: number
   username: string
+  /** false — ishdan ketgan (faolsiz) xodim */
+  is_active: boolean
   last_name: string | null
   first_name: string | null
   father_name: string | null

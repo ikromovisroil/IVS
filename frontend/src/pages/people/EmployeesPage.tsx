@@ -17,11 +17,12 @@ import { useT } from '../../i18n'
 import { usePeopleRefs, useStructure } from './api'
 import type { EmployeeRow } from './api'
 import EmployeeForm from './EmployeeForm'
+import EmployeeActivate from './EmployeeActivate'
 import EmployeePermissions from './EmployeePermissions'
 import './people.css'
 
 const PAGE_SIZE = 20
-const FILTERS = ['organization', 'region', 'department', 'directorate', 'division', 'search'] as const
+const FILTERS = ['organization', 'region', 'department', 'directorate', 'division', 'search', 'status'] as const
 
 /** "Xodimlar" — templates/main/employee.html (main/views.py: employee, employee_create/update/delete/permission). */
 export default function EmployeesPage() {
@@ -38,10 +39,19 @@ export default function EmployeesPage() {
   const [editing, setEditing] = useState<EmployeeRow | null | undefined>(undefined) // null — yangi xodim
   const [roles, setRoles] = useState<EmployeeRow | null>(null)
   const [removing, setRemoving] = useState<EmployeeRow | null>(null)
+  const [activating, setActivating] = useState<EmployeeRow | null>(null)
+
+  const canAdd = can(me, 'main.add_employee')
+  const canEdit = can(me, 'main.change_employee')
+  const canDelete = can(me, 'main.delete_employee')
+  const canRoles = can(me, 'main.permission_employee')
+  // Faolsizlarni ko'rish va qaytarish — faqat 'Barcha tashkilotlar' huquqi bilan (ularning tashkiloti tozalangan)
+  const canInactive = canDelete && can(me, 'main.all_organization')
+  const inactiveMode = canInactive && filters.status === 'inactive'
 
   const list = useQuery({
-    queryKey: ['people', 'employees', filters, page],
-    queryFn: () => api<ApiPage<EmployeeRow>>('/employees/', { query: { ...filters, page, page_size: PAGE_SIZE } }),
+    queryKey: ['people', 'employees', filters, inactiveMode, page],
+    queryFn: () => api<ApiPage<EmployeeRow>>('/employees/', { query: { ...filters, status: inactiveMode ? 'inactive' : '', page, page_size: PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   })
 
@@ -58,10 +68,6 @@ export default function EmployeesPage() {
     },
   })
 
-  const canAdd = can(me, 'main.add_employee')
-  const canEdit = can(me, 'main.change_employee')
-  const canDelete = can(me, 'main.delete_employee')
-  const canRoles = can(me, 'main.permission_employee')
 
   // Yuqori daraja o'zgarsa pastdagilar tozalanadi (saytdagi filtr bilan bir xil)
   const setLevel = (key: (typeof FILTERS)[number], value: string | number | null) => {
@@ -113,30 +119,39 @@ export default function EmployeesPage() {
         )
       },
     },
-    { key: 'status', label: t('Holati'), render: () => <StatusChip status="active">{t('Faol')}</StatusChip> },
+    { key: 'status', label: t('Holati'), render: (r) => (r.is_active === false ? <StatusChip status="absent">{t('Faolsiz')}</StatusChip> : <StatusChip status="active">{t('Faol')}</StatusChip>) },
     {
       key: 'actions',
       label: '',
-      width: 132,
+      width: 150,
       align: 'right',
-      render: (r) => (
-        <div className="ivs-people-actions">
-          {canRoles && <Button variant="ghost" size="sm" iconOnly icon="ri-shield-user-line" aria-label={t('Ruxsatlar')} title={t('Ruxsatlar')} onClick={() => setRoles(r)} />}
-          {canEdit && <Button variant="ghost" size="sm" iconOnly icon="ri-pencil-line" aria-label={t('Tahrirlash')} title={t('Tahrirlash')} onClick={() => setEditing(r)} />}
-          {canDelete && (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              icon="ri-delete-bin-line"
-              aria-label={t("O'chirish")}
-              title={t(r.id === me.employee?.id ? "O'zingizni o'chira olmaysiz" : "O'chirish")}
-              disabled={r.id === me.employee?.id}
-              onClick={() => setRemoving(r)}
-            />
-          )}
-        </div>
-      ),
+      render: (r) =>
+        r.is_active === false ? (
+          <div className="ivs-people-actions">
+            {canInactive && (
+              <Button variant="stroke" size="sm" icon="ri-user-follow-line" onClick={() => setActivating(r)}>
+                {t('Faollashtirish')}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="ivs-people-actions">
+            {canRoles && <Button variant="ghost" size="sm" iconOnly icon="ri-shield-user-line" aria-label={t('Ruxsatlar')} title={t('Ruxsatlar')} onClick={() => setRoles(r)} />}
+            {canEdit && <Button variant="ghost" size="sm" iconOnly icon="ri-pencil-line" aria-label={t('Tahrirlash')} title={t('Tahrirlash')} onClick={() => setEditing(r)} />}
+            {canDelete && (
+              <Button
+                variant="ghost"
+                size="sm"
+                iconOnly
+                icon="ri-delete-bin-line"
+                aria-label={t("O'chirish")}
+                title={t(r.id === me.employee?.id ? "O'zingizni o'chira olmaysiz" : "O'chirish")}
+                disabled={r.id === me.employee?.id}
+                onClick={() => setRemoving(r)}
+              />
+            )}
+          </div>
+        ),
     },
   ]
 
@@ -167,6 +182,17 @@ export default function EmployeesPage() {
           </Button>
         }
       >
+        {canInactive && (
+          <Select
+            placeholder={t('Holati')}
+            options={[
+              { value: 'active', label: t('Faol') },
+              { value: 'inactive', label: t('Faolsiz (ishdan ketgan)') },
+            ]}
+            value={inactiveMode ? 'inactive' : 'active'}
+            onChange={(v) => setFilter('status', v === 'inactive' ? 'inactive' : null)}
+          />
+        )}
         <Select placeholder={t('Tashkilot')} options={refs.organizationOptions} value={filters.organization ? Number(filters.organization) : null} onChange={(v) => setLevel('organization', v)} />
         <Select placeholder={t('Hududlar')} options={refs.regionOptions} value={filters.region ? Number(filters.region) : null} onChange={(v) => setLevel('region', v)} />
         <Select
@@ -185,7 +211,7 @@ export default function EmployeesPage() {
         isFetching={list.isFetching}
         error={list.error}
         empty={rows.length === 0}
-        emptyText={hasFilters ? "Ma'lumot topilmadi." : "Hozircha xodim yo'q."}
+        emptyText={inactiveMode ? "Faolsiz xodim yo'q." : hasFilters ? "Ma'lumot topilmadi." : "Hozircha xodim yo'q."}
       >
         <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={64} minWidth={920} caption={t("Xodimlar ro'yxati")} />
         {pageCount > 1 && (
@@ -196,6 +222,14 @@ export default function EmployeesPage() {
       </DataState>
 
       {editing !== undefined && <EmployeeForm item={editing} onClose={() => setEditing(undefined)} />}
+      {activating && (
+        <EmployeeActivate
+          employee={activating}
+          organization={filters.organization ? Number(filters.organization) : null}
+          region={filters.region ? Number(filters.region) : null}
+          onClose={() => setActivating(null)}
+        />
+      )}
       {roles && <EmployeePermissions employee={roles} onClose={() => setRoles(null)} />}
       {removing && (
         <ConfirmDialog

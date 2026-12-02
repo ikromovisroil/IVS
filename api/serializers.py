@@ -44,11 +44,12 @@ class EmployeeSerializer(serializers.ModelSerializer):
     region_name = serializers.CharField(source='region.name', read_only=True)
     rank_name = serializers.CharField(source='rank.name', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
+    is_active = serializers.BooleanField(source='user.is_active', read_only=True)
 
     class Meta:
         model = Employee
         fields = [
-            'id', 'username', 'last_name', 'first_name', 'father_name', 'full_name',
+            'id', 'username', 'is_active', 'last_name', 'first_name', 'father_name', 'full_name',
             'organization', 'organization_name',
             'department', 'department_name',
             'directorate', 'division',

@@ -254,10 +254,20 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             'organization', 'department', 'region', 'rank', 'user',
         ).all()
         user = self.request.user
-        if self.action == 'list':
-            qs = qs.filter(user__is_active=True)   # o'chirilgan (faolsiz) xodimlar ro'yxatda chiqmaydi
-
         employee = getattr(user, "employee", None)
+
+        inactive = (self.action == 'list' and self.request.query_params.get('status') == 'inactive') \
+            or self.action == 'activate'
+        if inactive:
+            # Faolsiz xodimlarning tashkiloti/hududi tozalangan, shuning uchun doira bo'yicha ajratib bo'lmaydi:
+            # ularni faqat "Barcha tashkilotlar" huquqi bor xodim ko'radi va qayta faollashtiradi
+            if not (user.is_superuser or user.has_perm('main.all_organization')):
+                return qs.none()
+            return qs.filter(user__is_active=False) if self.action == 'list' else qs
+
+        if self.action == 'list':
+            qs = qs.filter(user__is_active=True)   # o'chirilgan (faolsiz) xodimlar oddiy ro'yxatda chiqmaydi
+
         # Hudud: "Barcha hududlar" (all_region) huquqi bo'lmasa — faqat o'z hududidagi xodimlar (RegionViewSet bilan bir xil)
         if not (user.is_superuser or user.has_perm('main.all_region')) and employee and employee.region_id:
             qs = qs.filter(region_id=employee.region_id)
@@ -372,10 +382,67 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='activate')
     def activate(self, request, pk=None):
-        """POST /api/employees/{id}/activate/ — faolsizlantirilgan xodimni qayta faollashtirish (delete_employee huquqi)."""
+        """
+        POST /api/employees/{id}/activate/ {"organization": id, "region": id} — faolsizlantirilgan xodimni qayta
+        faollashtirish ('delete_employee' va 'all_organization' huquqi). Tashkilot va hudud MAJBURIY: o'chirishda
+        ular tozalangan. Bo'lim/lavozim keyin tahrirlash orqali beriladi.
+        """
         from main.employee_lifecycle import activate_employee
+        from main.models import Department, Directorate, Division, Organization, Rank, Region
+        from .serializers import _resolve_structure
+
         instance = self.get_object()
-        activate_employee(instance)
+        if instance.user.is_active:
+            raise ValidationError({"detail": "Xodim allaqachon faol"})
+
+        errors = {}
+        org = Organization.objects.filter(pk=request.data.get('organization') or 0).first()
+        region = Region.objects.filter(pk=request.data.get('region') or 0).first()
+        if not org:
+            errors['organization'] = "Tashkilotni tanlang"
+        if not region:
+            errors['region'] = "Hududni tanlang"
+        current = getattr(request.user, "employee", None)
+        if region and not request.user.has_perm('main.all_region') and current and current.region_id \
+                and region.id != current.region_id:
+            errors['region'] = "Boshqa hududga xodim qo'sha olmaysiz"
+        if errors:
+            raise ValidationError(errors)
+
+        # Ixtiyoriy: bo'lim → boshqarma → bo'linma va lavozim (berilgan bo'lsa to'g'ri tanlangan bo'lishi shart)
+        def optional(model, key):
+            value = request.data.get(key)
+            if value in (None, "", 0, "0"):
+                return None
+            obj = model.objects.filter(pk=value).first()
+            if obj is None:
+                errors[key] = "Topilmadi"
+            return obj
+
+        department = optional(Department, 'department')
+        directorate = optional(Directorate, 'directorate')
+        division = optional(Division, 'division')
+        rank = optional(Rank, 'rank')
+        if not errors:
+            department, directorate, division = _resolve_structure(org, department, directorate, division)  # xato bo'lsa 400
+            if department and department.region_id and department.region_id != region.id:
+                errors['department'] = "Bo'lim tanlangan hududga tegishli emas"
+        if errors:
+            raise ValidationError(errors)
+
+        with transaction.atomic():
+            instance.organization = org
+            instance.region = region
+            instance.department = department
+            instance.directorate = directorate
+            instance.division = division
+            instance.rank = rank
+            fields = ["organization", "region", "department", "directorate", "division", "rank"]
+            instance.save(update_fields=fields)
+            if instance.region_id != region.id:      # Employee.save() hududni bo'limdan oladi; tanlangan hudud qoladi
+                instance.region = region
+                instance.save(update_fields=["region"])
+            activate_employee(instance)
         return Response(EmployeeSerializer(instance, context=self.get_serializer_context()).data)
 
 

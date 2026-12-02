@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from rest_framework.test import APIClient
 
-from main.models import Employee, Order
+from main.models import Directorate, Employee, Order, Rank
 from main.testing import make_department, make_employee, make_goal, make_org, make_region
 
 User = get_user_model()
@@ -201,3 +201,89 @@ class EmployeeOrganizationChangeTests(TestCase):
         boss, _ = make_employee(self.org, self.region, perms=["main.change_employee", "main.view_employee"], last="Rahbar")
         r = self.patch(boss, {"organization": self.org.id, "phone": "+998901234567"})
         self.assertEqual(r.status_code, 200, r.data)
+
+
+class EmployeeActivationTests(TestCase):
+    """Ishdan ketgan xodimni qaytarish: faqat 'Barcha tashkilotlar' huquqi bilan, tashkilot va hudud majburiy."""
+
+    def setUp(self):
+        self.org = make_org("worker")
+        self.region = make_region()
+        self.other_org = make_org("worker")
+        self.other_region = make_region()
+        self.boss_user, _ = make_employee(
+            self.org, self.region, perms=BOSS_PERMS + ["main.all_organization", "main.all_region"], first="Boss",
+        )
+        self.t_user, self.target = make_employee(
+            self.org, self.region, make_department(self.org, self.region), first="Sardor", last="Qaytgan", pinfl="12345678901234",
+        )
+        self.api = api_for(self.boss_user)
+        self.api.delete(f"{URL}{self.target.id}/")          # ishdan ketdi
+
+    def _inactive_names(self, api=None):
+        data = (api or self.api).get(URL, {"status": "inactive"}).json()
+        return [r["full_name"] for r in data["results"]]
+
+    def _activate(self, body, api=None):
+        return (api or self.api).post(f"{URL}{self.target.id}/activate/", body, format="json")
+
+    def test_inactive_list_shows_only_inactive_with_flag(self):
+        data = self.api.get(URL, {"status": "inactive"}).json()["results"]
+        self.assertEqual([r["id"] for r in data], [self.target.id])
+        self.assertFalse(data[0]["is_active"])
+        active = self.api.get(URL).json()["results"]
+        self.assertNotIn(self.target.id, [r["id"] for r in active])
+        self.assertTrue(all(r["is_active"] for r in active))
+
+    def test_inactive_list_hidden_without_all_organization(self):
+        user, _ = make_employee(self.org, self.region, perms=BOSS_PERMS)
+        self.assertEqual(self._inactive_names(api_for(user)), [])
+        self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user)).status_code, 404)
+        self.assertFalse(User.objects.get(pk=self.t_user.pk).is_active)
+
+    def test_activation_requires_organization_and_region(self):
+        for body in ({}, {"organization": self.org.id}, {"region": self.region.id}, {"organization": 0, "region": 0}):
+            response = self._activate(body)
+            self.assertEqual(response.status_code, 400, body)
+        self.assertFalse(User.objects.get(pk=self.t_user.pk).is_active)
+
+    def test_activation_sets_org_and_region(self):
+        response = self._activate({"organization": self.other_org.id, "region": self.other_region.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json()["is_active"])
+        emp = Employee.objects.get(pk=self.target.pk)
+        self.assertEqual((emp.organization_id, emp.region_id), (self.other_org.id, self.other_region.id))
+        self.assertTrue(User.objects.get(pk=self.t_user.pk).is_active)
+        self.assertEqual(self._inactive_names(), [])
+        self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}).status_code, 400)  # allaqachon faol
+
+    def test_activation_needs_permission(self):
+        user, _ = make_employee(self.org, self.region, perms=["main.view_employee", "main.all_organization"])
+        self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user)).status_code, 403)
+
+    def test_other_region_not_allowed_without_all_region(self):
+        user, _ = make_employee(self.org, self.region, perms=BOSS_PERMS + ["main.all_organization"])
+        response = self._activate({"organization": self.org.id, "region": self.other_region.id}, api_for(user))
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.get(pk=self.t_user.pk).is_active)
+        ok = self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user))
+        self.assertEqual(ok.status_code, 200)
+
+    def test_activation_with_department_and_rank(self):
+        dep = make_department(self.other_org, self.other_region)
+        directorate = Directorate.objects.create(name="Boshqarma", department=dep)
+        rank = Rank.objects.create(name="Mutaxassis")
+        response = self._activate({"organization": self.other_org.id, "region": self.other_region.id,
+                                   "department": dep.id, "directorate": directorate.id, "rank": rank.id})
+        self.assertEqual(response.status_code, 200, response.content)
+        emp = Employee.objects.get(pk=self.target.pk)
+        self.assertEqual((emp.organization_id, emp.region_id, emp.department_id, emp.directorate_id, emp.rank_id),
+                         (self.other_org.id, self.other_region.id, dep.id, directorate.id, rank.id))
+
+    def test_activation_rejects_mismatching_department(self):
+        foreign = make_department(self.org, self.region)                       # boshqa tashkilot bo'limi
+        wrong_region = make_department(self.other_org, self.region)            # boshqa hudud bo'limi
+        for dep in (foreign, wrong_region):
+            response = self._activate({"organization": self.other_org.id, "region": self.other_region.id, "department": dep.id})
+            self.assertEqual(response.status_code, 400, response.content)
+        self.assertFalse(User.objects.get(pk=self.t_user.pk).is_active)
