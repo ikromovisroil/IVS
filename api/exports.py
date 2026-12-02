@@ -16,7 +16,6 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import APIView
 
 from main.ajax_xlsx import export_employee_xlsx, export_mat_info_xlsx
-from main.models import Technics
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 

@@ -518,16 +518,6 @@ class OrderMaterialSerializer(serializers.ModelSerializer):
         fields = ['id', 'material', 'material_name', 'unit_name', 'price', 'number', 'given', 'given_summa']
 
 
-class OrderMaterialGivenSerializer(serializers.Serializer):
-    """OrderMaterial given sonini tahrirlash uchun."""
-    given = serializers.IntegerField(min_value=1)
-
-
-class OrderMaterialUpdateSerializer(serializers.Serializer):
-    """OrderMaterial given sonini tahrirlash uchun."""
-    number = serializers.IntegerField(min_value=1)
-
-
 class OrderSerializer(serializers.ModelSerializer):
     goal_name = serializers.CharField(source='goal.name', read_only=True)
     goal_organization_id = serializers.IntegerField(source='goal.organization_id', read_only=True)
@@ -645,12 +635,6 @@ class OrderDecideSerializer(serializers.Serializer):
     """
     action = serializers.ChoiceField(choices=["approved", "canceled", "rejected", "accepted"])
     rating = serializers.IntegerField(min_value=1, max_value=5, required=False)
-
-
-class OrderAcceptedSerializer(serializers.Serializer):
-    """Ishni yakuniy qabul qilish — reyting shu yerda majburiy kiritiladi.
-    Material o'zgarishsiz qoladi (haqiqatda berilgan hisoblanadi)."""
-    rating = serializers.IntegerField(min_value=1, max_value=5)
 
 
 class OrderGoalSerializer(serializers.ModelSerializer):

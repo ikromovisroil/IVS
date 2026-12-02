@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from chat import meetings
 from chat.models import Meeting
-from main.testing import make_employee, make_org, make_region
+from main.testing import make_employee, make_org
 
 VIEW, ADD, DELETE = "chat.view_meeting", "chat.add_meeting", "chat.delete_meeting"
 

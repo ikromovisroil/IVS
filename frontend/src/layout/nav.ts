@@ -74,10 +74,6 @@ export function visibleNav(me: Me): NavSection[] {
   return NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.visible || i.visible(me)) })).filter((s) => s.items.length)
 }
 
-export function findNav(path: string): NavEntry | undefined {
-  return [...NAV.flatMap((s) => s.items), ...FOOTER_NAV].find((i) => i.path === path)
-}
-
 /** Yon menyuning pastki qismi (Page.tsx footerItems) */
 export const FOOTER_NAV: NavEntry[] = [
   { path: '/notifications', label: 'Bildirishnomalar', icon: 'ri-notification-3-line', legacy: '/notifications/' },

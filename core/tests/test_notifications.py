@@ -3,7 +3,6 @@ from datetime import timedelta
 from unittest import mock
 
 from django.test import TestCase
-from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 

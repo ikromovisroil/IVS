@@ -14,7 +14,6 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 import requests
 from django.conf import settings
 from django.core.cache import cache
-from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 

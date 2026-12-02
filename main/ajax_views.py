@@ -18,8 +18,7 @@ from django.contrib.auth.decorators import permission_required
 from .sanitizers import sanitize_deed_body
 from .html_pdf import html_to_pdf_bytes, HtmlPdfError
 import io
-from django.core.exceptions import PermissionDenied
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse
 
 
 @never_cache
@@ -119,7 +118,6 @@ def ajax_load_departments(request):
     return _select_response(request, qs)
 
 
-from django.db.models import Q
 
 @never_cache
 @require_GET
@@ -278,7 +276,6 @@ def ajax_employees_worker(request):
 def ajax_agreements_employees(request):
     employee = getattr(request.user, "employee", None)
     my_org_id = getattr(employee, "organization_id", None)
-    my_region_id = getattr(employee, "region_id", None)
     org_id = request.GET.get("org_id")
 
     if not org_id or not str(org_id).isdigit():

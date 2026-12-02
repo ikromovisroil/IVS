@@ -4,10 +4,6 @@ from urllib.parse import urlencode
 from django.conf import settings
 
 
-def b64url(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).decode().rstrip("=")
-
-
 def decode_jwt(token: str) -> dict:
     try:
         payload  = token.split(".")[1]

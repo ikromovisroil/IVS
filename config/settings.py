@@ -218,7 +218,6 @@ LOGOUT_REDIRECT_URL = "/sso/login/"
 # =========================================================
 # MESSAGES FRAMEWORK
 # =========================================================
-from django.contrib.messages import constants as message_constants
 MESSAGE_TAGS = {
     message_constants.ERROR: "danger",
 }

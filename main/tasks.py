@@ -1,7 +1,6 @@
 # main/tasks.py
 import json
 import logging
-import re
 import time
 from celery import shared_task
 from django.conf import settings
@@ -196,7 +195,7 @@ def _check_single_employee(emp):
 
 def _resolve_position(sso_pinfl, positions):
 
-    from .models import Organization, Department, Directorate, Division, Rank
+    from .models import Organization, Department, Directorate, Division
 
     for pos in positions:
         org_tin     = str(pos.get("org_tin")     or "").strip()

@@ -10,11 +10,6 @@ handler403 = error_403
 handler404 = error_404
 handler500 = error_500
 
-# JWT Token Views
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
 from django.contrib import admin
 from main.admin_tuning import lighten_admin
 from django.urls import path, include, re_path

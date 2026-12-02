@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Select, TextInput } from '../../ds'
+import { Button, Select } from '../../ds'
 import Modal from '../../components/Modal'
 import { useToast } from '../../components/toast'
 import { api, apiAll } from '../../api/client'
 import type { Me } from '../../api/types'
 import { useT } from '../../i18n'
-import type { BridgeResult, TechnicsRow } from './api'
-import { SPA, useOrgEmployees, useOrgTree } from './api'
+import type { TechnicsRow } from './api'
+import { useOrgEmployees, useOrgTree } from './api'
 import { errorText } from './util'
 
 type Id = number | null
@@ -239,54 +239,6 @@ export function DetachDeviceDialog({ t: item, onClose }: { t: TechnicsRow; onClo
         value={device}
         onChange={(v) => setDevice(num(v))}
       />
-    </Modal>
-  )
-}
-
-/** "Xodim qo'shish" — PINFL bo'yicha (Gateway'dan ma'lumot olinadi, main/views.py:employe_create). */
-export function EmployeePinflDialog({ onClose }: { onClose: () => void }) {
-  const t = useT()
-  const [pinfl, setPinfl] = useState('')
-  const toast = useToast()
-  const qc = useQueryClient()
-  const save = useMutation({
-    mutationFn: () => api<BridgeResult>(`${SPA}/employees/pinfl/`, { method: 'POST', body: JSON.stringify({ pinfl }) }),
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: ['technics', 'employees'] })
-      toast(r.detail || 'Xodim yaratildi')
-      onClose()
-    },
-  })
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      icon="ri-user-add-line"
-      title="Xodim qo'shish"
-      subtitle="Xodim ma'lumotlari va ish joyi tashqi tizimdan (Gateway) olinadi."
-      width={480}
-      footer={
-        <>
-          <Button variant="stroke" size="lg" onClick={onClose}>
-            {t('Yopish')}
-          </Button>
-          <Button size="lg" icon="ri-check-line" type="submit" form="pinfl-form" disabled={!pinfl.trim()} loading={save.isPending}>
-            {t('Saqlash')}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="pinfl-form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (pinfl.trim()) save.mutate()
-        }}
-      >
-        <FormError error={save.error} />
-        <TextInput label={t('PINFL *')} placeholder={t('PINFL kiriting')} inputMode="numeric" maxLength={20} value={pinfl} onChange={(e) => setPinfl(e.target.value.replace(/\D/g, ''))} />
-      </form>
     </Modal>
   )
 }

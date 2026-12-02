@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from main.testing import make_employee
 from main.models import (
-    Contract, Deed, Department, Employee, Goal, Liable, Material, Order, OrderMaterial, Organization, Rank, Region, Unit,
+    Contract, Deed, Department, Goal, Liable, Material, Order, OrderMaterial, Organization, Rank, Region, Unit,
 )
 
 URL = "/api/v1/spa/reports/"

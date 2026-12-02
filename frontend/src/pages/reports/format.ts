@@ -150,11 +150,6 @@ export function initialSurname(fullname: string, space = false): string {
   return first ? `${first}.${space ? ' ' : ''}${parts[0]}` : parts[0]
 }
 
-export function lowerFirst(text: string): string {
-  const t = (text || '').trim()
-  return t ? t.charAt(0).toLowerCase() + t.slice(1) : ''
-}
-
 /** ["A","B","C"] → "A, B va C" */
 export function joinWithVa(items: string[]): string {
   if (items.length <= 1) return items.join('')

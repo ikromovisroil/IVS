@@ -33,7 +33,7 @@ from main.push_views import (
 )
 from main.order_views import _assignee_candidates, _restore_given_materials
 from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _deed_consent_org_ids
-from rest_framework import viewsets, mixins
+from rest_framework import mixins
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 

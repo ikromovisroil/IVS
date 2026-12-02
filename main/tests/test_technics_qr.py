@@ -8,8 +8,8 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from main.models import Structure, Technics
-from main.testing import make_employee, make_org, make_region
+from main.models import Technics
+from main.testing import make_org, make_region
 
 class TempMediaMixin:
     """Har bir test uchun alohida vaqtinchalik MEDIA_ROOT (testlar orasida fayl nomlari to'qnashmasligi uchun)."""

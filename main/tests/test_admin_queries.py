@@ -118,6 +118,6 @@ class AdminChangelistQueriesTests(TestCase):
         self.assertEqual(material.number, 7)         # ombor qoldig'i o'zgarmadi (qaytmadi)
         self.assertFalse(Order.objects.filter(pk=order.pk).values_list("status", flat=True).first() != "viewed")
         # ariza ichidagi qatordan o'chirish ham mumkin: o'chirish katagi bor
-        om2 = OrderMaterial.objects.create(order=order, material=material, number=2)
+        OrderMaterial.objects.create(order=order, material=material, number=2)
         page = self.client.get(f"/ivc_service_admin_panel/main/order/{order.pk}/change/").content.decode()
         self.assertIn("DELETE", page)

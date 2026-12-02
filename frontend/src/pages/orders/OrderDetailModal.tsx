@@ -53,7 +53,7 @@ const TIMELINE: { key: keyof OrderDetail; label: string; icon: string; tone: str
   { key: 'date_rejected', label: 'Rad etildi', icon: 'ri-forbid-line', tone: 'is-error' },
 ]
 
-export function Stars({ value, size = 24 }: { value: number; size?: number }) {
+function Stars({ value, size = 24 }: { value: number; size?: number }) {
   return (
     <span className="ivs-orders-stars" aria-label={`${value}/5`}>
       {[1, 2, 3, 4, 5].map((i) => (

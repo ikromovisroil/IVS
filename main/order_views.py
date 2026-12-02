@@ -6,8 +6,8 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from .html_pdf import deed_to_pdf_bytes, add_text_watermark_pdf_bytes, HtmlPdfError
-from .models import Order, Employee, OrderGoal, OrderMaterial, Material, MaterialMovement, Deed, DeedConsent
+from .html_pdf import deed_to_pdf_bytes, add_text_watermark_pdf_bytes
+from .models import Order, Employee, OrderMaterial, Material, MaterialMovement, Deed, DeedConsent
 from .push_views import get_eligible_employees_for_new_order
 
 

@@ -167,8 +167,6 @@ def _check_technics_scope(request, employee, tex):
 # ═══════════════════════════════════════════════════════════════════
 
 
-from datetime import datetime
-
 
 @never_cache
 @require_POST
