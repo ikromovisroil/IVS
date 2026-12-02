@@ -14,7 +14,7 @@ import { API, api, withQuery } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
 import { can, useMe } from '../../auth/me'
 import { useT } from '../../i18n'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, shortName } from '../../lib/format'
 import RowClick from '../../components/RowClick'
 import { useUrlFilters } from '../../lib/useUrlFilters'
 import ActionMenu from '../technics/ActionMenu'
@@ -34,10 +34,6 @@ import './warehouse.css'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['employee', 'category', 'unit', 'search'] as const
-const NAME_LIMIT = 50
-
-/** Jadvalda nomning dastlabki 50 belgisi; to'liq nom batafsil oynada */
-const shortName = (name: string) => (name.length > NAME_LIMIT ? `${name.slice(0, NAME_LIMIT).trimEnd()}…` : name)
 
 /** "Materiallar" (main/views.py:barn_mat) — moddiy javobgarlar bo'yicha ombordagi materiallar. */
 export default function MaterialsPage() {

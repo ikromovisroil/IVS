@@ -28,6 +28,10 @@ export function avatarColor(key: string | number | null | undefined): AvatarColo
   return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length]
 }
 
+/** Jadvalda uzun material nomining dastlabki 50 belgisi (to'liq nom — title/batafsil oynada). */
+export const NAME_LIMIT = 50
+export const shortName = (name: string) => (name.length > NAME_LIMIT ? `${name.slice(0, NAME_LIMIT).trimEnd()}…` : name)
+
 /** Tuzilma ro'yxatlari (tashkilot, hudud, departament, boshqarma, bo'lim) — id bo'yicha, ya'ni yaratilgan tartibda. */
 export function sortById<T extends { id: number }>(xs: T[] | undefined): T[] {
   return [...(xs ?? [])].sort((a, b) => a.id - b.id)

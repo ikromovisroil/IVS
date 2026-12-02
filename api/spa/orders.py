@@ -18,6 +18,7 @@ Ruxsat va biznes-mantiq main/order_views.py va main/ajax_views.py dagi funksiyal
 import base64
 import binascii
 import html as html_lib
+import json
 import logging
 
 from django.db.models import Q
@@ -163,7 +164,15 @@ class OrderMaterialDeleteView(APIView):
 
     def post(self, request, pk):
         _require(request, "main.change_order")
-        return ajax_views.ordermaterial_delete(_legacy(request), pk)
+        res = ajax_views.ordermaterial_delete(_legacy(request), pk)
+        if res.status_code >= 400:
+            # Eski funksiya {"message": ...} qaytaradi; frontend esa "detail" ni ko'rsatadi
+            try:
+                message = json.loads(res.content or b"{}").get("message")
+            except ValueError:
+                message = None
+            raise ValidationError({"detail": message or "Material o'chirilmadi"})
+        return res
 
 
 

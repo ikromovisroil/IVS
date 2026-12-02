@@ -167,7 +167,10 @@ class OrdersSpaTests(TestCase):
     def test_material_delete_blocked_after_accept(self):
         _, om = self._material_line()
         Order.objects.filter(pk=self.order.pk).update(status="accepted")
-        self.assertEqual(client(self.worker_user).post(f"{BASE}/materials/{om.id}/delete/").status_code, 400)
+        r = client(self.worker_user).post(f"{BASE}/materials/{om.id}/delete/")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()["detail"], "Bu arizadagi materialni o'chirib bo'lmaydi")   # frontend "detail" ni ko'rsatadi
+        self.assertTrue(OrderMaterial.objects.filter(pk=om.pk).exists())
 
     # ---------- akt ----------
 

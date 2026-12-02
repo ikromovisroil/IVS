@@ -8,11 +8,12 @@ import type { DataTableColumn } from '../../ds'
 import Page from '../../layout/Page'
 import DataState from '../../components/DataState'
 import Modal from '../../components/Modal'
+import RowClick from '../../components/RowClick'
 import SearchInput from '../../components/SearchInput'
 import { API, api, withQuery } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
 import { useLang, useT } from '../../i18n'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, shortName } from '../../lib/format'
 import { useUrlFilters } from '../../lib/useUrlFilters'
 import { money } from '../technics/util'
 import type { ReportRow } from './api'
@@ -74,17 +75,8 @@ export default function MovementsPage() {
       width: '25%',
       render: (r) => (
         <div className="aui-cell-text">
-          <div className="aui-cell-primary">
-            <a
-              href="#"
-              className="ivs-link"
-              onClick={(e) => {
-                e.preventDefault()
-                setOpen(r)
-              }}
-            >
-              {r.name}
-            </a>
+          <div className="aui-cell-primary" title={r.name}>
+            {shortName(r.name)}
           </div>
           <div className="aui-cell-secondary">{r.category || ''}</div>
         </div>
@@ -121,7 +113,9 @@ export default function MovementsPage() {
         <EmptyState icon="ri-user-search-line" title="Xodimni tanlang" description="Kirim-chiqim hisobotini ko‘rish uchun moddiy javobgar xodimni tanlang." />
       ) : (
         <DataState isPending={report.isPending} isFetching={report.isFetching} error={report.error} empty={rows.length === 0} emptyText="Harakat topilmadi" emptyDescription="Tanlangan davrda bu xodim bo‘yicha kirim yoki chiqim qayd etilmagan.">
-          <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={60} minWidth={980} caption={t('Materiallar harakati')} />
+          <RowClick rows={rows} onOpen={setOpen}>
+            <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={60} minWidth={980} caption={t('Materiallar harakati')} />
+          </RowClick>
           {pageCount > 1 && (
             <div className="ivs-pager">
               <Pagination pageCount={pageCount} page={page} onChange={setPage} />
