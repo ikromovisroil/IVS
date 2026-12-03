@@ -6,6 +6,7 @@ import { LOGOUT_URL, useMe } from '../auth/me'
 import { LANGS, useLang, useT } from '../i18n'
 import { avatarColor, initials } from '../lib/format'
 import { usePush } from '../lib/push'
+import { APP_STORE_URL, PLAY_STORE_URL } from '../lib/stores'
 import { useTheme } from '../theme'
 import type { Theme } from '../theme'
 import './SettingsPanel.css'
@@ -15,9 +16,6 @@ const THEMES: { value: Theme; label: string; hint: string }[] = [
   { value: 'dark', label: 'Tungi', hint: 'Ko‘zni kamroq charchatadi' },
   { value: 'system', label: 'Tizim#mavzu', hint: 'Qurilma sozlamasiga ergashadi' },
 ]
-
-const APP_STORE_URL = 'https://apps.apple.com/uz/app/report-imv/id6476650353'
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=uz.imv.crm.crm_imv'
 
 interface Props {
   open: boolean

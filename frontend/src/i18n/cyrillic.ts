@@ -10,7 +10,7 @@ const APOS ="['ʻʼ‘’`´]"
 // Brend/texnik nomlar: kirillga o'tmaydi
 const PROTECTED = [
   'IVC', 'ATM', 'PDF', 'Excel', 'Word', 'Zoom', 'Telegram', 'E-IMZO', 'MAC', 'IP', 'SMS', 'QR', 'ID', 'URL', 'API',
-  'Gateway', 'Android', 'iOS', 'Windows', 'Google', 'Chrome', 'Claude', 'OneID', 'ERI',
+  'Gateway', 'Android', 'iOS', 'Windows', 'Face ID', 'App Store', 'Google Play', 'Google','Chrome', 'Claude', 'OneID', 'ERI',
 ]
 
 // Qoidaga to'g'ri kelmaydigan so'zlar (kichik harf, o'zak bo'yicha)

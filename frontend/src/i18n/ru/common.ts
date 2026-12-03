@@ -132,7 +132,7 @@ const ru: Record<string, string> = {
   'Tashkilotlardagi texnika va tarmoq xizmatlarini boshqarish uchun ish joyi.': 'Рабочее место для управления техникой и сетевыми службами организаций.',
   "ATMga ariza yuborish, ijrosini va omborxona so'rovlarini kuzatish": 'Отправка заявок в ЦИТ, контроль исполнения и складских запросов',
   'Texnika, qo‘shimcha qurilmalar va materiallar hisobi': 'Учёт техники, дополнительных устройств и материалов',
-  'Dalolatnoma va aktlarni E-IMZO bilan imzolash va kelishish': 'Подписание и согласование актов через E-IMZO',
+  'Dalolatnoma va aktlarni E-IMZO yoki Face ID bilan imzolash va kelishish': 'Подписание и согласование актов через E-IMZO или Face ID',
   'Hisobot va statistika': 'Отчёты и статистика',
   "Tashkilot, xodim va texnikalar bo'yicha tahlil": 'Аналитика по организациям, сотрудникам и технике',
   // Umumiy bo'sh holatlar

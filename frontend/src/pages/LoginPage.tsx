@@ -6,12 +6,13 @@ import { api } from '../api/client'
 import { SSO_LOGIN_URL } from '../auth/me'
 import { LANGS, useLang, useT } from '../i18n'
 import type { Lang } from '../i18n'
+import { APP_STORE_URL, PLAY_STORE_URL } from '../lib/stores'
 import './login.css'
 
 const FEATURES = [
   { icon: 'ri-file-list-3-line', title: 'Arizalar', text: "ATMga ariza yuborish, ijrosini va omborxona so'rovlarini kuzatish" },
   { icon: 'ri-computer-line', title: 'Ombor', text: 'Texnika, qo‘shimcha qurilmalar va materiallar hisobi' },
-  { icon: 'ri-quill-pen-line', title: 'Hujjatlar', text: 'Dalolatnoma va aktlarni E-IMZO bilan imzolash va kelishish' },
+  { icon: 'ri-quill-pen-line', title: 'Hujjatlar', text: 'Dalolatnoma va aktlarni E-IMZO yoki Face ID bilan imzolash va kelishish' },
   { icon: 'ri-pie-chart-line', title: 'Hisobot va statistika', text: "Tashkilot, xodim va texnikalar bo'yicha tahlil" },
 ]
 
@@ -159,6 +160,20 @@ export default function LoginPage() {
               {t('Kirish yagona identifikatsiya tizimi (SSO) orqali amalga oshiriladi.')}
             </p>
           )}
+
+          <div className="ivs-auth-apps">
+            <span className="type-para-xs">{t('Mobil ilova')}</span>
+            <div>
+              <a className="type-label-sm" href={APP_STORE_URL} target="_blank" rel="noopener noreferrer">
+                <Icon name="ri-apple-fill" size={20} />
+                App Store
+              </a>
+              <a className="type-label-sm" href={PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">
+                <Icon name="ri-google-play-fill" size={20} />
+                Google Play
+              </a>
+            </div>
+          </div>
         </section>
 
         <footer className="ivs-auth-foot type-para-xs">

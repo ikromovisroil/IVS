@@ -201,6 +201,41 @@
   color: var(--icon-soft-400, var(--text-soft-400));
 }
 
+/* Mobil ilova havolalari */
+.ivs-auth-apps {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-sub-600);
+}
+
+.ivs-auth-apps > div {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ivs-auth-apps a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-10, 10px);
+  border: 1px solid var(--stroke-soft-200);
+  color: var(--text-strong-950);
+  text-decoration: none;
+}
+
+.ivs-auth-apps a:hover,
+.ivs-auth-apps a:focus-visible {
+  border-color: var(--primary-base);
+  color: var(--primary-base);
+}
+
 .ivs-auth-foot {
   display: flex;
   flex-wrap: wrap;
