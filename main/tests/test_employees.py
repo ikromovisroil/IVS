@@ -235,11 +235,15 @@ class EmployeeActivationTests(TestCase):
         self.assertNotIn(self.target.id, [r["id"] for r in active])
         self.assertTrue(all(r["is_active"] for r in active))
 
-    def test_inactive_list_hidden_without_all_organization(self):
+    def test_without_all_organization_activates_only_into_own_organization(self):
         user, _ = make_employee(self.org, self.region, perms=BOSS_PERMS)
-        self.assertEqual(self._inactive_names(api_for(user)), [])
-        self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user)).status_code, 404)
+        self.assertEqual(len(self._inactive_names(api_for(user))), 1)
+        response = self._activate({"organization": self.other_org.id, "region": self.region.id}, api_for(user))
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("organization", response.json())
         self.assertFalse(User.objects.get(pk=self.t_user.pk).is_active)
+        ok = self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user))
+        self.assertEqual(ok.status_code, 200, ok.content)
 
     def test_activation_requires_organization_and_region(self):
         for body in ({}, {"organization": self.org.id}, {"region": self.region.id}, {"organization": 0, "region": 0}):
@@ -258,8 +262,16 @@ class EmployeeActivationTests(TestCase):
         self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}).status_code, 400)  # allaqachon faol
 
     def test_activation_needs_permission(self):
-        user, _ = make_employee(self.org, self.region, perms=["main.view_employee", "main.all_organization"])
+        # o'chirish huquqi bor, tahrirlash huquqi yo'q — faolsizlarni ko'rmaydi va faollashtira olmaydi
+        user, _ = make_employee(self.org, self.region, perms=["main.view_employee", "main.delete_employee", "main.all_organization"])
+        self.assertEqual(self._inactive_names(api_for(user)), [])
         self.assertEqual(self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user)).status_code, 403)
+
+    def test_editor_without_delete_can_activate(self):
+        user, _ = make_employee(self.org, self.region, perms=["main.view_employee", "main.change_employee", "main.all_organization"])
+        self.assertEqual(len(self._inactive_names(api_for(user))), 1)
+        response = self._activate({"organization": self.org.id, "region": self.region.id}, api_for(user))
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_other_region_not_allowed_without_all_region(self):
         user, _ = make_employee(self.org, self.region, perms=BOSS_PERMS + ["main.all_organization"])

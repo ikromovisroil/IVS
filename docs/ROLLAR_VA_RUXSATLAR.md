@@ -179,7 +179,7 @@ Har bir ruxsat uchun: **Nima** — ma'nosi; **Qayerda** — sayt ekrani va API; 
 - **Kimga beriladi:** hammaga.
 
 **`add_employee`, `change_employee`, `delete_employee`**
-- **Qayerda:** `POST /employees/` (qo'shish), `PATCH` (ism, lavozim, bo'lim, telefon), `DELETE` (faolsizlantirish) va `activate` (qayta faollashtirish).
+- **Qayerda:** `POST /employees/` (qo'shish), `PATCH` (ism, lavozim, bo'lim, telefon), `DELETE` (faolsizlantirish). Faolsizlarni ko'rish va `activate` (qayta faollashtirish) — `change_employee`; `all_organization` bo'lmasa faqat o'z tashkilotiga faollashtiradi.
 - **Kimga kerak:** kadrlar bo'limi.
 - **Kimga beriladi:** hammaga; `view_employee` bo'lishi shart.
 

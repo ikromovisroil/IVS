@@ -260,8 +260,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             or self.action == 'activate'
         if inactive:
             # Faolsiz xodimlarning tashkiloti/hududi tozalangan, shuning uchun doira bo'yicha ajratib bo'lmaydi:
-            # ularni faqat "Barcha tashkilotlar" huquqi bor xodim ko'radi va qayta faollashtiradi
-            if not (user.is_superuser or user.has_perm('main.all_organization')):
+            # tahrirlash huquqi borlar (va superadmin) hammasini ko'radi; faollashtirishda esa tashkilot cheklanadi
+            if not (user.is_superuser or user.has_perm('main.change_employee')):
                 return qs.none()
             return qs.filter(user__is_active=False) if self.action == 'list' else qs
 
@@ -384,8 +384,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
     def activate(self, request, pk=None):
         """
         POST /api/employees/{id}/activate/ {"organization": id, "region": id} — faolsizlantirilgan xodimni qayta
-        faollashtirish ('delete_employee' va 'all_organization' huquqi). Tashkilot va hudud MAJBURIY: o'chirishda
-        ular tozalangan. Bo'lim/lavozim keyin tahrirlash orqali beriladi.
+        faollashtirish ('change_employee' huquqi; 'all_organization' bo'lmasa faqat o'z tashkilotiga). Tashkilot va
+        hudud MAJBURIY: o'chirishda ular tozalangan. Bo'lim/lavozim keyin tahrirlash orqali beriladi.
         """
         from main.employee_lifecycle import activate_employee
         from main.models import Department, Directorate, Division, Organization, Rank, Region
@@ -403,6 +403,8 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         if not region:
             errors['region'] = "Hududni tanlang"
         current = getattr(request.user, "employee", None)
+        if org and not request.user.has_perm('main.all_organization')                 and org.id != getattr(current, "organization_id", None):
+            errors['organization'] = "Boshqa tashkilotga xodim qo'sha olmaysiz"
         if region and not request.user.has_perm('main.all_region') and current and current.region_id \
                 and region.id != current.region_id:
             errors['region'] = "Boshqa hududga xodim qo'sha olmaysiz"

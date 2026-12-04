@@ -32,9 +32,13 @@ export default function EmployeeActivate({ employee, organization = null, region
     rank: number | null
   }>({ organization, region, department: null, directorate: null, division: null, rank: null })
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const structure = useStructure(form.organization, form.region, form.department, form.directorate)
+  // Ro'yxatlar serverdan ruxsat bo'yicha keladi ('Barcha tashkilotlar'/'Barcha hududlar' bo'lmasa — faqat o'ziniki);
+  // tanlov bittagina bo'lsa, u oldindan tanlab qo'yiladi
+  const only = (list: { value: string | number }[]) => (list.length === 1 ? Number(list[0].value) : null)
+  const data = { ...form, organization: form.organization ?? only(refs.organizationOptions), region: form.region ?? only(refs.regionOptions) }
+  const structure = useStructure(data.organization, data.region, data.department, data.directorate)
   // Departament faqat tashkilot VA hudud tanlangandan keyin chiqadi
-  const structureReady = !!form.organization && !!form.region
+  const structureReady = !!data.organization && !!data.region
 
   const change = (patch: Partial<typeof form>) => {
     setForm((f) => ({ ...f, ...patch }))
@@ -46,7 +50,7 @@ export default function EmployeeActivate({ employee, organization = null, region
   }
 
   const activate = useMutation({
-    mutationFn: () => api<EmployeeRow>(`/employees/${employee.id}/activate/`, { method: 'POST', body: JSON.stringify(form) }),
+    mutationFn: () => api<EmployeeRow>(`/employees/${employee.id}/activate/`, { method: 'POST', body: JSON.stringify(data) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['people', 'employees'] })
       toast(t('{name} qayta faollashtirildi', { name: employee.full_name }))
@@ -58,8 +62,8 @@ export default function EmployeeActivate({ employee, organization = null, region
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const missing: Record<string, string> = {}
-    if (form.organization == null) missing.organization = t('Tashkilotni tanlang.')
-    if (form.region == null) missing.region = t('Hududni tanlang.')
+    if (data.organization == null) missing.organization = t('Tashkilotni tanlang.')
+    if (data.region == null) missing.region = t('Hududni tanlang.')
     setErrors(missing)
     if (!Object.keys(missing).length) activate.mutate()
   }
@@ -96,7 +100,7 @@ export default function EmployeeActivate({ employee, organization = null, region
             label={t('Tashkilot *')}
             placeholder={t('Tanlang...')}
             options={refs.organizationOptions}
-            value={form.organization}
+            value={data.organization}
             onChange={(v) => change({ organization: toId(v), department: null, directorate: null, division: null })}
             error={!!errors.organization}
             hint={errors.organization}
@@ -105,7 +109,7 @@ export default function EmployeeActivate({ employee, organization = null, region
             label={t('Hudud *')}
             placeholder={t('Tanlang...')}
             options={refs.regionOptions}
-            value={form.region}
+            value={data.region}
             onChange={(v) => change({ region: toId(v), department: null, directorate: null, division: null })}
             error={!!errors.region}
             hint={errors.region}

@@ -45,13 +45,16 @@ export default function EmployeesPage() {
   const canEdit = can(me, 'main.change_employee')
   const canDelete = can(me, 'main.delete_employee')
   const canRoles = can(me, 'main.permission_employee')
-  // Faolsizlarni ko'rish va qaytarish — faqat 'Barcha tashkilotlar' huquqi bilan (ularning tashkiloti tozalangan)
-  const canInactive = canDelete && can(me, 'main.all_organization')
+  // Faolsizlarni ko'rish va qaytarish — superadmin yoki tahrirlash huquqi
+  const canInactive = canEdit
   const inactiveMode = canInactive && filters.status === 'inactive'
 
+  // Faolsizlarning tashkiloti/hududi/bo'limi tozalangan — bu filtrlar yuborilsa ro'yxat bo'sh chiqadi, faqat qidiruv qoladi
+  const listQuery = inactiveMode ? { search: filters.search, status: 'inactive' } : { ...filters, status: '' }
+
   const list = useQuery({
-    queryKey: ['people', 'employees', filters, inactiveMode, page],
-    queryFn: () => api<ApiPage<EmployeeRow>>('/employees/', { query: { ...filters, status: inactiveMode ? 'inactive' : '', page, page_size: PAGE_SIZE } }),
+    queryKey: ['people', 'employees', listQuery, page],
+    queryFn: () => api<ApiPage<EmployeeRow>>('/employees/', { query: { ...listQuery, page, page_size: PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   })
 
@@ -172,14 +175,16 @@ export default function EmployeesPage() {
         search={<SearchInput value={filters.search} onChange={(v) => setFilter('search', v)} placeholder="F.I.O yoki PINFL ..." />}
         summary={<>{countText[0]}<b>{total === undefined ? '—' : formatNumber(total)}</b>{countText[1]}</>}
         actions={
-          <Button
-            variant="stroke"
-            icon="ri-file-excel-2-line"
-            disabled={!filters.organization}
-            onClick={() => window.location.assign(exportUrl)}
-          >
-            {t('Excel')}
-          </Button>
+          !inactiveMode && (
+            <Button
+              variant="stroke"
+              icon="ri-file-excel-2-line"
+              disabled={!filters.organization}
+              onClick={() => window.location.assign(exportUrl)}
+            >
+              {t('Excel')}
+            </Button>
+          )
         }
       >
         {canInactive && (
@@ -193,17 +198,21 @@ export default function EmployeesPage() {
             onChange={(v) => setFilter('status', v === 'inactive' ? 'inactive' : null)}
           />
         )}
-        <Select placeholder={t('Tashkilot')} options={refs.organizationOptions} value={filters.organization ? Number(filters.organization) : null} onChange={(v) => setLevel('organization', v)} />
-        <Select placeholder={t('Hududlar')} options={refs.regionOptions} value={filters.region ? Number(filters.region) : null} onChange={(v) => setLevel('region', v)} />
-        <Select
-          placeholder={t(structureReady ? 'Departament' : 'Avval tashkilot va hududni tanlang')}
-          options={structureReady ? structure.departmentOptions : []}
-          value={filters.department ? Number(filters.department) : null}
-          onChange={(v) => setLevel('department', v)}
-          disabled={!structureReady}
-        />
-        <Select placeholder={t('Boshqarma')} options={structure.directorateOptions} value={filters.directorate ? Number(filters.directorate) : null} onChange={(v) => setLevel('directorate', v)} disabled={!filters.department} />
-        <Select placeholder={t("Bo'lim")} options={structure.divisionOptions} value={filters.division ? Number(filters.division) : null} onChange={(v) => setFilter('division', v)} disabled={!filters.directorate} />
+        {!inactiveMode && (
+          <>
+            <Select placeholder={t('Tashkilot')} options={refs.organizationOptions} value={filters.organization ? Number(filters.organization) : null} onChange={(v) => setLevel('organization', v)} />
+            <Select placeholder={t('Hududlar')} options={refs.regionOptions} value={filters.region ? Number(filters.region) : null} onChange={(v) => setLevel('region', v)} />
+            <Select
+              placeholder={t(structureReady ? 'Departament' : 'Avval tashkilot va hududni tanlang')}
+              options={structureReady ? structure.departmentOptions : []}
+              value={filters.department ? Number(filters.department) : null}
+              onChange={(v) => setLevel('department', v)}
+              disabled={!structureReady}
+            />
+            <Select placeholder={t('Boshqarma')} options={structure.directorateOptions} value={filters.directorate ? Number(filters.directorate) : null} onChange={(v) => setLevel('directorate', v)} disabled={!filters.department} />
+            <Select placeholder={t("Bo'lim")} options={structure.divisionOptions} value={filters.division ? Number(filters.division) : null} onChange={(v) => setFilter('division', v)} disabled={!filters.directorate} />
+          </>
+        )}
       </FilterBar>
 
       <DataState
