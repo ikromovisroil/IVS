@@ -826,6 +826,7 @@ class DeedSerializer(serializers.ModelSerializer):
 
     # Ilova interfeysi uchun: joriy foydalanuvchi bu hujjatda nima qila oladi
     can_edit = serializers.SerializerMethodField()
+    can_delete = serializers.SerializerMethodField()
     can_manage_consents = serializers.SerializerMethodField()
     can_add_consents = serializers.SerializerMethodField()
     can_reject = serializers.SerializerMethodField()
@@ -841,7 +842,7 @@ class DeedSerializer(serializers.ModelSerializer):
             'sender_can_add_consent', 'receiver_can_add_consent',
             'body', 'status', 'status_display', 'file', 'code', 'orders',
             'date_creat', 'date_edit', 'consents', 'attachments',
-            'can_edit', 'can_manage_consents', 'can_add_consents', 'can_reject', 'my_consent_id',
+            'can_edit', 'can_delete', 'can_manage_consents', 'can_add_consents', 'can_reject', 'my_consent_id',
         ]
         read_only_fields = fields
 
@@ -850,8 +851,12 @@ class DeedSerializer(serializers.ModelSerializer):
         return getattr(getattr(request, 'user', None), 'employee', None)
 
     def get_can_edit(self, deed):
+        # Matnsiz (tayyor PDF yuklangan) hujjatni tahrirlab bo'lmaydi, faqat o'chiriladi
+        return bool(deed.body) and self.get_can_delete(deed)
+
+    def get_can_delete(self, deed):
         me = self._me()
-        if not me or deed.user_id != me.id or not deed.user_edit or not deed.body:
+        if not me or deed.user_id != me.id or not deed.user_edit:
             return False
         if deed.status_sender != 'viewed':
             return False
@@ -893,7 +898,8 @@ class DeedRegistrySerializer(DeedSerializer):
     class Meta(DeedSerializer.Meta):
         fields = [
             f for f in DeedSerializer.Meta.fields
-            if f not in ('body', 'can_edit', 'can_manage_consents', 'can_add_consents', 'can_reject', 'my_consent_id')
+            if f not in ('body', 'can_edit', 'can_delete', 'can_manage_consents', 'can_add_consents', 'can_reject',
+                         'my_consent_id')
         ]
         read_only_fields = fields
 

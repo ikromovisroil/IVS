@@ -1,5 +1,5 @@
 """Ariza endi "yangi" emas (qabul qilindi, rad etildi, bekor qilindi) — "yangi ariza" bildirishnomalari o'qilgan bo'ladi."""
-from django.db.models.signals import post_save
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from core.models import Notification
@@ -42,6 +42,12 @@ def deed_signer_answered(sender, instance, created, **kwargs):
         close_deed_notifications([f"deed-sender-{instance.pk}"], instance.sender_id)
     if "rejected" in (instance.status_sender, instance.status_receiver):
         close_deed_notifications([f"deed-sender-{instance.pk}", f"deed-watcher-{instance.pk}"])
+
+
+@receiver(post_delete, sender=Deed)
+def deed_removed(sender, instance, **kwargs):
+    """Hujjat o'chirilsa — undagi "imzolashga/kelishishga yuborildi" bildirishnomalari o'qilgan bo'ladi."""
+    close_deed_notifications([f"deed-sender-{instance.pk}", f"deed-watcher-{instance.pk}"])
 
 
 @receiver(post_save, sender=DeedConsent)

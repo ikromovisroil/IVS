@@ -176,6 +176,32 @@ class MessagesSpaTests(TestCase):
         self.assertEqual(r.data["selected_agreements"], [self.agreer.id])
         self.assertEqual(self.api(self.signer_user).get(f"{BASE}/deeds/{self.deed.id}/edit-options/").status_code, 403)
 
+    # ---------- o'chirish ----------
+
+    def test_creator_deletes_unsigned_deed_with_files(self):
+        url = f"/api/v1/deeds/{self.deed.id}/"
+        row = self.api(self.creator_user).get(f"{BASE}/deeds/{self.deed.id}/").data
+        self.assertTrue(row["can_delete"])
+        self.assertFalse(row["can_edit"])  # matnsiz PDF: faqat o'chirish
+        storage, name = self.deed.file.storage, self.deed.file.name
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.api(self.creator_user).delete(url)
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(Deed.objects.filter(pk=self.deed.id).exists())
+        self.assertFalse(DeedConsent.objects.filter(pk=self.consent.pk).exists())
+        self.assertFalse(storage.exists(name))
+
+    def test_delete_rules(self):
+        url = f"/api/v1/deeds/{self.deed.id}/"
+        self.assertEqual(self.api(self.signer_user).delete(url).status_code, 403)    # yaratuvchi emas
+        self.assertEqual(self.api(self.other_user).delete(url).status_code, 404)     # hujjat ko'rinmaydi
+        self.assertEqual(self.api(self.creator_user).delete(f"/api/v1/deeds/{self.done.id}/").status_code, 403)
+        for fields in ({"user_edit": False}, {"user_edit": True, "status_sender": "rejected"},
+                       {"status_sender": "viewed", "receiver": self.agreer, "status_receiver": "approved"}):
+            Deed.objects.filter(pk=self.deed.id).update(**fields)
+            self.assertEqual(self.api(self.creator_user).delete(url).status_code, 403, fields)
+        self.assertEqual(Deed.objects.count(), 2)
+
     # ---------- deed_status ----------
 
     def test_public_status_by_code(self):

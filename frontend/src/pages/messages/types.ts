@@ -61,6 +61,7 @@ export interface Deed {
   attachments: DeedAttachment[]
 
   can_edit: boolean
+  can_delete: boolean
   can_manage_consents: boolean
   can_add_consents: boolean
   can_reject: boolean

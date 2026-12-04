@@ -414,7 +414,7 @@ def eimzo_return(request):
             approver_name = getattr(req_emp, "full_name", None) or str(req_emp)
 
             with transaction.atomic():
-                deed = Deed.objects.select_for_update().get(pk=int(deed_id))
+                deed = get_object_or_404(Deed.objects.select_for_update(), pk=int(deed_id))
 
                 if role == "sender" and deed.sender_id != req_emp.id:
                     raise PermissionDenied("Sender emassiz")

@@ -2473,7 +2473,7 @@ def _visible_deeds(user):
 
 @method_decorator(name='list', decorator=swagger_auto_schema(manual_parameters=[DEED_ROLE_PARAM]))
 class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.UpdateModelMixin,
-                  mixins.ListModelMixin, viewsets.GenericViewSet):
+                  mixins.DestroyModelMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """
     Saytdagi (main/views.py) hujjat qoidalari bilan bir xil.
 
@@ -2483,7 +2483,8 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
     Tahrirlash (PATCH) — faqat yaratuvchi, 'user_edit' yoqilgan va hali hech kim javob bermagan paytda.
     Rad etish (POST .../reject/) — imzolovchi/qabul qiluvchi. Imzolash (E-imzo) — hali API'da yo'q.
     Kelishuvchilar: POST .../consents/, GET .../consent-candidates/, POST .../signer-consent/{sender|receiver}/.
-    Hujjat O'CHIRILMAYDI (saytda ham yo'q).
+    O'chirish (DELETE) — faqat yaratuvchi, 'user_edit' yoqilgan va hali hech kim imzolamagan/rad etmagan paytda;
+      ilovalar, kelishuvchilar va fayllar ham o'chadi.
     """
 
     permission_classes = [DeedPermission]
@@ -2709,6 +2710,25 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         return Response(DeedSerializer(
             self.get_queryset().get(pk=deed.pk), context=self.get_serializer_context()
         ).data)
+
+    # ---- o'chirish ----
+
+    def destroy(self, request, *args, **kwargs):
+        employee = self._employee()
+        pk = self.get_object().pk
+        with transaction.atomic():
+            # Qulflab qayta tekshiriladi: shu orada imzolangan hujjat o'chib ketmasin
+            deed = get_object_or_404(Deed.objects.select_for_update(of=("self",)), pk=pk)
+            if deed.user_id != employee.id:
+                raise PermissionDenied("Sizga ruxsat yo'q")
+            if not deed.user_edit:
+                raise PermissionDenied("Bu hujjatni o'chirish mumkin emas")
+            if deed.status_sender != 'viewed' or (deed.receiver_id and deed.status_receiver != 'viewed'):
+                raise PermissionDenied("Hujjat bo'yicha javob berilgan, o'chirib bo'lmaydi")
+            files = [f for f in [deed.file, *(a.file for a in deed.deedfiles_set.all())] if f]
+            deed.delete()
+            transaction.on_commit(lambda: [f.storage.delete(f.name) for f in files], robust=True)
+        return Response(status=204)
 
     @action(detail=True, methods=['post'], url_path='generate-pdf')
     def generate_pdf(self, request, pk=None):

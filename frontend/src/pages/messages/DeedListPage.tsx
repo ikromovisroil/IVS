@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, CellUser, DataTable, Pagination, StatusChip } from '../../ds'
 import type { DataTableColumn } from '../../ds'
 import Page from '../../layout/Page'
 import PageTabs from '../../components/PageTabs'
 import DataState from '../../components/DataState'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import { useToast } from '../../components/toast'
 import { api } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
@@ -59,6 +60,9 @@ export default function DeedListPage({ box }: { box: Box }) {
   const [creating, setCreating] = useState(false)
   const [statusOf, setStatusOf] = useState<number | null>(null)
   const [acting, setActing] = useState<Deed | null>(null)
+  const [removing, setRemoving] = useState<Deed | null>(null)
+  const toast = useToast()
+  const refresh = useRefresh()
   useEimzoReturn()
 
   const list = useQuery({
@@ -70,6 +74,21 @@ export default function DeedListPage({ box }: { box: Box }) {
   const rows = list.data?.results ?? []
   const pageCount = Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))
   const meId = me.employee?.id
+  const removeAsk = t("{code} hujjatini o'chirmoqchimisiz?").split('{code}')
+
+  const remove = useMutation({
+    mutationFn: (d: Deed) => api(`/deeds/${d.id}/`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast("Hujjat o'chirildi")
+      // Sahifadagi oxirgi qator o'chsa — oldingi sahifaga
+      if (rows.length === 1 && page > 1) setPage(page - 1)
+    },
+    onError: (e) => toast(e.message, 'error'),
+    onSettled: () => {
+      setRemoving(null)
+      refresh()
+    },
+  })
 
   const columns: DataTableColumn<Deed>[] = [
     { key: 'n', label: t('T/r'), width: 48, render: (r) => (page - 1) * PAGE_SIZE + rows.indexOf(r) + 1 },
@@ -168,11 +187,16 @@ export default function DeedListPage({ box }: { box: Box }) {
       width: 130,
       render: (r) => {
         if (box === 'send')
-          return r.can_edit ? (
-            <Button size="sm" variant="stroke" icon="ri-edit-line" onClick={() => navigate(`/messages/deed/${r.id}/edit`)}>
-              {t('Tahrirlash')}
-            </Button>
-          ) : null
+          return (
+            <div className="msg-files">
+              {r.can_edit && (
+                <Button variant="ghost" size="sm" iconOnly icon="ri-pencil-line" aria-label={t('Tahrirlash')} title={t('Tahrirlash')} onClick={() => navigate(`/messages/deed/${r.id}/edit`)} />
+              )}
+              {r.can_delete && (
+                <Button variant="ghost" size="sm" iconOnly icon="ri-delete-bin-line" aria-label={t("O'chirish")} title={t("O'chirish")} onClick={() => setRemoving(r)} />
+              )}
+            </div>
+          )
         if (box === 'sign') {
           const mine = (r.receiver === meId && r.status_receiver === 'viewed') || (r.sender === meId && r.status_sender === 'viewed')
           return mine ? (
@@ -228,6 +252,26 @@ export default function DeedListPage({ box }: { box: Box }) {
       {statusOf != null && <DeedStatusModal id={statusOf} onClose={() => setStatusOf(null)} />}
       {acting && box === 'sign' && <SignDialog deed={acting} onClose={() => setActing(null)} />}
       {acting && box === 'agree' && <AgreeDialog deed={acting} onClose={() => setActing(null)} />}
+      {removing && (
+        <ConfirmDialog
+          danger
+          title="O'chirishni tasdiqlang"
+          confirmLabel="O'chirish"
+          loading={remove.isPending}
+          message={
+            <>
+              <p>
+                {removeAsk[0]}
+                <strong>{`${t(removing.status_display)} ${removing.code ?? removing.id}`}</strong>
+                {removeAsk[1]}
+              </p>
+              <p className="type-para-xs">{t("Hujjat, uning ilovalari va kelishuvlari butunlay o'chadi — qaytarib bo'lmaydi.")}</p>
+            </>
+          }
+          onConfirm={() => remove.mutate(removing)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </Page>
   )
 }

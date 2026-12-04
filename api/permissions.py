@@ -157,7 +157,7 @@ class DeedPermission(permissions.BasePermission):
     Yaratish — 'add_deed'. 'user_edit' ni almashtirish — 'change_deed'.
     Qolgan amallar (ko'rish, tahrirlash, rad etish, kelishuvchilar) — employee profili bo'lishi yetarli;
     kim nima qila olishi view ichida (yaratuvchi / imzolovchi / kelishuvchi) tekshiriladi.
-    O'chirish yo'q (saytda ham hujjat o'chirilmaydi).
+    O'chirish — yaratuvchi, hali imzolanmagan hujjat (view ichida tekshiriladi).
     """
 
     ACTION_PERMS = {

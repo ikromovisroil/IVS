@@ -94,6 +94,8 @@ Har bir ruxsat uchun: **Nima** — ma'nosi; **Qayerda** — sayt ekrani va API; 
 - **Kimga kerak:** hujjatlar bo'yicha mas'ul, rahbar.
 - **Kimga beriladi:** faqat `worker`.
 
+> Hujjatni tahrirlash va o'chirish (`PATCH` / `DELETE /deeds/{id}/`) — faqat yaratuvchi, hali hech bir imzolovchi imzolamagan yoki rad etmagan paytda va `user_edit` yoqilgan bo'lsa. Matnsiz (tayyor PDF yuklangan) hujjat faqat o'chiriladi.
+
 > Imzolash va kelishish uchun alohida ruxsat yo'q: hujjatda imzolovchi (`sender`/`receiver`) yoki kelishuvchi qilib tanlangan xodim o'zi javob beradi. Imzolash mobil ilovalarda FaceID orqali (`MOBILE_API.md`, 8-bo'lim), veb'da E-IMZO orqali; kelishuvchi imzolamaydi, oddiy "kelishish" qiladi.
 
 ### 3.3 Ko'rish doirasi (SUPER)
