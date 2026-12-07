@@ -55,8 +55,49 @@ class OrderAdminTests(TestCase):
             self.assertContains(response, f'name="{name}"')
 
 
+class OrderAdminDeleteTests(TestCase):
+    def setUp(self):
+        org, worker = make_org("client"), make_org("worker")
+        region = make_region()
+        su, _ = make_employee(org, region, superuser=True)
+        _, self.sender = make_employee(org, region)
+        _, holder = make_employee(worker, region)
+        self.goal = make_goal(worker)
+        self.material = Material.objects.create(name="Kartrij", organization=worker, employee=holder, number=7)
+        self.client.force_login(su)
+
+    def _order(self, given=None):
+        order = Order.objects.create(sender=self.sender, goal=self.goal, status="finished")
+        OrderMaterial.objects.create(order=order, material=self.material, number=3, given=given)
+        return order
+
+    def test_delete_removes_order_and_materials_but_keeps_deed_and_stock(self):
+        order = self._order(given=3)
+        deed = Deed.objects.create(sender=self.sender, user=self.sender)
+        deed.orders.add(order)
+        url = f"{ADMIN_ORDERS}{order.pk}/delete/"
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.post(url, {"post": "yes"}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Order.objects.filter(pk=order.pk).exists())
+        self.assertFalse(OrderMaterial.objects.filter(order_id=order.pk).exists())
+        self.assertTrue(Deed.objects.filter(pk=deed.pk).exists())
+        self.material.refresh_from_db()
+        self.assertEqual(self.material.number, 7)                     # ombor qoldig'i o'zgarmaydi
+        self.assertContains(response, "Diqqat: berilgan 1 ta material ombor")
+
+    def test_bulk_delete_action(self):
+        a, b = self._order(), self._order()
+        response = self.client.post(ADMIN_ORDERS, {
+            "action": "delete_selected", "_selected_action": [a.pk, b.pk], "post": "yes",
+        }, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Order.objects.filter(pk__in=[a.pk, b.pk]).exists())
+        self.assertNotContains(response, "Diqqat: berilgan 1 ta material ombor")     # berilgan material yo'q
+
+
 class AdminDeletePermissionTests(TestCase):
-    """Hujjat, xodim va material harakati admin panelda o'chiriladi; ariza - yo'q."""
+    """Hujjat, xodim, ariza va material harakati admin panelda o'chiriladi."""
 
     def setUp(self):
         org = make_org("worker")
@@ -71,8 +112,16 @@ class AdminDeletePermissionTests(TestCase):
         self.assertTrue(self._can_delete(Deed))
         self.assertTrue(self._can_delete(Employee))
 
-    def test_order_cannot_be_deleted(self):
-        self.assertFalse(self._can_delete(Order))
+    def test_order_can_be_deleted_by_superuser(self):
+        self.assertTrue(self._can_delete(Order))
+
+    def test_order_delete_needs_permission_for_ordinary_staff(self):
+        staff, _ = make_employee(make_org("worker"), make_region())
+        staff.is_staff = True
+        staff.save()
+        request = RequestFactory().get("/")
+        request.user = staff
+        self.assertFalse(admin.site._registry[Order].has_delete_permission(request))
 
     def test_material_movement_can_be_deleted_by_superuser(self):
         self.assertTrue(self._can_delete(MaterialMovement))

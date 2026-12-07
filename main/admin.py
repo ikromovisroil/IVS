@@ -3,6 +3,7 @@ import os
 from django import forms
 from django.contrib import admin
 from django.contrib.admin.widgets import AutocompleteSelect
+from django.contrib.messages import constants as message_levels
 from .models import *
 from django.utils.html import format_html
 from import_export import resources, fields
@@ -35,8 +36,8 @@ class DeedFilesInline(admin.TabularInline):
 
 class NoDeleteAdminMixin:
     """
-    Tarixiy ma'lumot (ariza, tashkilot, hudud...) admin panelda O'CHIRILMAYDI (material harakati bundan mustasno):
-    o'chirish hisobotlarni buzadi va ombor qoldig'ini qaytarmaydi. Xodim uchun "Faolsizlantirish" ishlatiladi.
+    Tarixiy ma'lumot (tashkilot, hudud...) admin panelda O'CHIRILMAYDI (ariza va material harakati bundan mustasno):
+    o'chirish hisobotlarni buzadi. Xodim uchun "Faolsizlantirish" ishlatiladi.
     """
 
     def has_delete_permission(self, request, obj=None):
@@ -354,7 +355,9 @@ class OrderAdminForm(forms.ModelForm):
 
 
 @admin.register(Order)
-class OrderAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
+class OrderAdmin(admin.ModelAdmin):
+    """Arizani admin o'chira oladi (django 'delete_order' ruxsati bilan; superadmin — doim). Materiallari ham o'chadi,
+    lekin ombor qoldig'i QAYTMAYDI (OrderMaterial dagidek: admin tuzatish uchun). Bog'langan hujjatlar o'chmaydi."""
     form = OrderAdminForm
     exclude = ORDER_SNAPSHOT_FIELDS   # modeldagi (editable=False) maydonlar; formada e'lon qilingan versiyalari ishlaydi
 
@@ -397,6 +400,23 @@ class OrderAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
             field.widget = AutocompleteSelect(Order._meta.get_field(name), self.admin_site)
             field.widget.choices = field.choices
         return form
+
+    def _warn_given_materials(self, request, order_ids):
+        given = OrderMaterial.objects.filter(order_id__in=order_ids, given__gt=0).count()
+        if given:
+            self.message_user(
+                request,
+                f"Diqqat: berilgan {given} ta material ombor qoldig'iga qaytarilmadi (admin o'chirishi qoldiqqa tegmaydi).",
+                message_levels.WARNING,
+            )
+
+    def delete_model(self, request, obj):
+        self._warn_given_materials(request, [obj.pk])
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        self._warn_given_materials(request, list(queryset.values_list("pk", flat=True)))
+        super().delete_queryset(request, queryset)
 
     def save_model(self, request, obj, form, change):
         for name in ORDER_SNAPSHOT_FIELDS:
