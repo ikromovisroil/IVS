@@ -40,6 +40,14 @@ _COMMON_CSS = """
         overflow-wrap: break-word;
         word-break: break-word;
     }
+    /* Imzo jadvallari (oq chegarali katak): WeasyPrint overflow-wrap:break-word bilan satr
+       o'rtasidagi <span> ichidagi so'zni uzib yuboradi ("Bos|h mutaxassis"). Bu yerda matn
+       kam va so'zlari qisqa, shuning uchun oddiy so'z o'tkazish yetarli. */
+    td[style*="#fff"], th[style*="#fff"] {
+        word-wrap: normal;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
     /* Hujjat bo'ylab bir xil shrift (jadval va ichki elementlar ham) */
     body, table, td, th, div, span, p, b, strong, u, i {
         font-family: "Times New Roman", "Liberation Serif", "Tinos", serif;
