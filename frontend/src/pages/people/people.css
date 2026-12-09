@@ -290,3 +290,103 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* Tuzilma daraxti (Xodimlar ostida) */
+.ivs-struct {
+  margin-top: 32px;
+}
+
+.ivs-struct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ivs-struct-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ivs-struct-dot {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ivs-struct-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stroke-sub-300);
+}
+
+.ivs-struct-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--stroke-soft-200);
+  border-radius: 6px;
+  background: var(--bg-white-0);
+  color: var(--text-sub-600);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ivs-struct-toggle:hover {
+  border-color: var(--primary-base);
+  color: var(--primary-base);
+}
+
+.ivs-struct-name {
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-strong-950);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ivs-struct-name.is-root {
+  font-weight: 500;
+}
+
+.ivs-struct-name:hover {
+  background: var(--bg-weak-50);
+  color: var(--primary-base);
+}
+
+.ivs-struct-name.is-selected {
+  background: var(--primary-alpha-10);
+  color: var(--primary-base);
+}
+
+.ivs-struct-level {
+  color: var(--text-sub-600);
+  font-size: 13px;
+}
+
+.ivs-struct-count {
+  display: inline-block;
+  min-width: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-weak-50);
+  font-size: 13px;
+  text-align: center;
+}

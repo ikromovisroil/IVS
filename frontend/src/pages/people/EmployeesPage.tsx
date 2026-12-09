@@ -19,6 +19,8 @@ import type { EmployeeRow } from './api'
 import EmployeeForm from './EmployeeForm'
 import EmployeeActivate from './EmployeeActivate'
 import EmployeePermissions from './EmployeePermissions'
+import StructureTree from './StructureTree'
+import type { StructurePick } from './StructureTree'
 import './people.css'
 
 const PAGE_SIZE = 20
@@ -31,7 +33,7 @@ export default function EmployeesPage() {
   const toast = useToast()
   const qc = useQueryClient()
   const refs = usePeopleRefs()
-  const { filters, page, hasFilters, setFilter, setPage } = useUrlFilters(FILTERS)
+  const { filters, page, hasFilters, setFilter, setFilters, setPage } = useUrlFilters(FILTERS)
   // Departament faqat tashkilot VA hudud tanlangandan keyin chiqadi
   const structureReady = !!filters.organization && !!filters.region
   const structure = useStructure(filters.organization || null, filters.region || null, filters.department || null, filters.directorate || null)
@@ -78,6 +80,12 @@ export default function EmployeesPage() {
     setFilter(key, value)
     const start = key === 'region' ? 1 : order.indexOf(key as (typeof order)[number]) + 1
     if (start > 0) order.slice(start).forEach((k) => filters[k] && setFilter(k, null))
+  }
+
+  // Tuzilma daraxtidan bo'linma tanlansa — yuqoridagi filtrlar shu zanjirga o'tadi
+  const pickStructure = (pick: StructurePick) => {
+    setFilters({ department: pick.department, directorate: pick.directorate, division: pick.division })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const rows = list.data?.results ?? []
@@ -229,6 +237,19 @@ export default function EmployeesPage() {
           </div>
         )}
       </DataState>
+
+      {!inactiveMode && (
+        <StructureTree
+          organization={filters.organization}
+          region={filters.region}
+          selected={{
+            department: filters.department ? Number(filters.department) : null,
+            directorate: filters.directorate ? Number(filters.directorate) : null,
+            division: filters.division ? Number(filters.division) : null,
+          }}
+          onPick={pickStructure}
+        />
+      )}
 
       {editing !== undefined && <EmployeeForm item={editing} onClose={() => setEditing(undefined)} />}
       {activating && (

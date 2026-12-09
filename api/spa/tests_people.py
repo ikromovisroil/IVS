@@ -7,8 +7,8 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from main.models import Deed, DeedConsent, DeedFiles, Employee
-from main.testing import make_employee, make_org, make_region
+from main.models import Deed, DeedConsent, DeedFiles, Directorate, Division, Employee
+from main.testing import make_department, make_employee, make_org, make_region
 
 MEDIA = tempfile.mkdtemp()
 
@@ -241,3 +241,65 @@ class DeedScopeTests(TestCase):
         ids = {x["id"] for x in r.data["results"]}
         self.assertEqual(ids, {mine.id})
         self.assertEqual(self.client.get(f"/api/v1/deed-registry/{foreign.id}/").status_code, 404)
+
+
+class StructureTests(TestCase):
+    """GET /spa/people/structure/ — departament -> boshqarma -> bo'lim daraxti, faol xodimlar soni bilan."""
+
+    URL = "/api/v1/spa/people/structure/"
+
+    def setUp(self):
+        self.org = make_org("client")
+        self.other = make_org("client")
+        self.region = make_region()
+        self.dep = make_department(self.org, self.region, "Departament A")
+        self.dir = Directorate.objects.create(department=self.dep, name="Boshqarma 1")
+        self.div = Division.objects.create(directorate=self.dir, name="Bolim 1")
+        make_department(self.other, self.region, "Boshqa tashkilot departamenti")
+        # ikki faol xodim bo'limda, bittasi faqat departamentda, bittasi faolsiz
+        for i in range(2):
+            _, e = make_employee(org=self.org, region=self.region, department=self.dep, first=f"A{i}")
+            e.directorate, e.division = self.dir, self.div
+            e.save()
+        make_employee(org=self.org, region=self.region, department=self.dep, first="Faqat dep")
+        make_employee(org=self.org, region=self.region, department=self.dep, first="Faolsiz", active=False)
+        self.user, _ = make_employee(org=self.org, region=self.region, perms=("main.view_employee",))
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    @staticmethod
+    def _by_level(data):
+        return {x["level"]: x for x in data["results"]}
+
+    def test_tree_and_counts_for_own_org(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.data["needs_organization"])
+        lv = self._by_level(r.data)
+        self.assertEqual([x["name"] for x in r.data["results"]], ["Departament A", "Boshqarma 1", "Bolim 1"])
+        self.assertEqual(lv["department"]["employees"], 3)     # faolsiz sanalmaydi
+        self.assertEqual(lv["directorate"]["employees"], 2)
+        self.assertEqual(lv["division"]["employees"], 2)
+        self.assertEqual(lv["directorate"]["parent"], lv["department"]["key"])
+        self.assertEqual(lv["division"]["parent"], lv["directorate"]["key"])
+
+    def test_requires_view_employee(self):
+        user, _ = make_employee(org=self.org, region=self.region)
+        c = APIClient()
+        c.force_authenticate(user)
+        self.assertEqual(c.get(self.URL).status_code, 403)
+        self.assertIn(APIClient().get(self.URL).status_code, (401, 403))
+
+    def test_ordinary_user_cannot_pick_other_org(self):
+        r = self.client.get(self.URL, {"organization": self.other.id})
+        self.assertEqual([x["name"] for x in r.data["results"]][:1], ["Departament A"])
+
+    def test_all_organization_needs_choice(self):
+        user, _ = make_employee(org=self.org, region=self.region, perms=("main.view_employee", "main.all_organization", "main.all_region"))
+        c = APIClient()
+        c.force_authenticate(user)
+        r = c.get(self.URL)
+        self.assertTrue(r.data["needs_organization"])
+        self.assertEqual(r.data["results"], [])
+        r = c.get(self.URL, {"organization": self.other.id})
+        self.assertEqual([x["name"] for x in r.data["results"]], ["Boshqa tashkilot departamenti"])

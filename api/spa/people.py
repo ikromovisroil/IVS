@@ -10,6 +10,7 @@ xodimlar eksporti) shu endpointlar ishlatiladi. Bu yerda faqat yetishmaganlari:
   GET  files/                            — "Hujjatlar" qidiruvi (main/views.py: files)
   POST files/<id>/toggle-user-edit/      — yaratuvchiga tahrirlash ruxsati (main/ajax_views.py: toggle_user_edit)
   GET  files/<id>/attachments/           — ilovalarni yuklab olish (main/views.py: deed_attachments)
+  GET  structure/                        — "Xodimlar" ostidagi tuzilma daraxti: departament → boshqarma → bo'lim, xodimlar soni bilan
 
 Yozish amallari eski Django view'larini to'g'ridan-to'g'ri chaqiradi (`_call_legacy`): ruxsat va biznes-mantiq
 bitta joyda qoladi, view'ning `messages` xabari JSON javobga aylantiriladi.
@@ -21,7 +22,7 @@ import logging
 from django.contrib import messages as dj_messages
 from django.contrib.messages.storage.base import BaseStorage
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponseRedirect, QueryDict
 from django.urls import path
 from django.utils.datastructures import MultiValueDict
@@ -30,7 +31,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from main.models import Deed, DeedConsent
+from main.models import Deed, DeedConsent, Department, Directorate, Division, Employee
 
 from ..deed_scope import allowed_organizations, allowed_regions, scope_deeds
 from ..pagination import StandardResultsPagination
@@ -350,9 +351,81 @@ class FileAttachmentsView(APIView):
         return response
 
 
+class StructureView(APIView):
+    """
+    Tuzilma daraxti: departament -> boshqarma -> bo'lim, har birida FAOL xodimlar soni.
+    Doira EmployeeViewSet bilan bir xil: 'all_organization' bo'lmasa faqat o'z tashkiloti, 'all_region' bo'lmasa
+    faqat o'z hududi. Huquq — 'view_employee'. 'all_organization' egasi tashkilotni `?organization=` bilan tanlaydi
+    (tanlanmasa daraxt bo'sh va needs_organization=true), hududni `?region=` bilan cheklash mumkin.
+    Javob tekis ro'yxat: har tugunda key/parent (daraxtni frontend quradi).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @staticmethod
+    def _int(value):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    def get(self, request):
+        user = request.user
+        if not user.has_perm("main.view_employee"):
+            raise PermissionDenied("Sizga ruxsat yo'q")
+        employee = getattr(user, "employee", None)
+
+        if user.is_superuser or user.has_perm("main.all_organization"):
+            org_id = self._int(request.query_params.get("organization"))
+        else:
+            org_id = employee.organization_id if employee else None
+            if not org_id:
+                return Response({"needs_organization": False, "results": []})
+        if not org_id:
+            return Response({"needs_organization": True, "results": []})
+
+        if user.is_superuser or user.has_perm("main.all_region"):
+            region_id = self._int(request.query_params.get("region"))
+        else:
+            region_id = employee.region_id if employee else None
+            if not region_id:
+                return Response({"needs_organization": False, "results": []})
+
+        deps = Department.objects.filter(organization_id=org_id)
+        people = Employee.objects.filter(user__is_active=True, organization_id=org_id)
+        if region_id:
+            deps = deps.filter(region_id=region_id)
+            people = people.filter(region_id=region_id)
+
+        def counts(field):
+            return {r[field]: r["n"] for r in people.exclude(**{f"{field}__isnull": True}).values(field).annotate(n=Count("id"))}
+
+        dep_n, dir_n, div_n = counts("department_id"), counts("directorate_id"), counts("division_id")
+        dep_ids = list(deps.values_list("id", flat=True))
+        dirs = Directorate.objects.filter(department_id__in=dep_ids)
+        divs = Division.objects.filter(directorate__department_id__in=dep_ids)
+
+        out = [
+            {"key": f"d{d.id}", "level": "department", "id": d.id, "parent": None, "name": d.name, "employees": dep_n.get(d.id, 0)}
+            for d in deps.order_by("name", "id")
+        ]
+        out += [
+            {"key": f"r{r.id}", "level": "directorate", "id": r.id, "parent": f"d{r.department_id}", "name": r.name,
+             "employees": dir_n.get(r.id, 0)}
+            for r in dirs.order_by("name", "id")
+        ]
+        out += [
+            {"key": f"v{v.id}", "level": "division", "id": v.id, "parent": f"r{v.directorate_id}", "name": v.name,
+             "employees": div_n.get(v.id, 0)}
+            for v in divs.order_by("name", "id")
+        ]
+        return Response({"needs_organization": False, "results": out})
+
+
 urlpatterns = [
     path("profile/", ProfileView.as_view(), name="spa_people_profile"),
     path("employees/gateway-create/", EmployeeGatewayCreateView.as_view(), name="spa_people_gateway_create"),
+    path("structure/", StructureView.as_view(), name="spa_people_structure"),
     path("files/filters/", FilesFiltersView.as_view(), name="spa_people_files_filters"),
     path("files/", FilesView.as_view(), name="spa_people_files"),
     path("files/<int:pk>/toggle-user-edit/", FileToggleUserEditView.as_view(), name="spa_people_file_toggle"),
