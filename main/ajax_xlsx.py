@@ -9,7 +9,7 @@ from django.views.decorators.http import require_GET
 from django.utils.dateparse import parse_date
 from django.utils.timezone import make_aware
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from .models import *
 from django.views.decorators.cache import never_cache
@@ -119,7 +119,7 @@ def export_mat_info_xlsx(request):
     ws = wb.active
     ws.title = "Umumiy"
     ws.append([f"Xodim: {emp_name}", f"Davr: {date1_raw} - {date2_raw}"])
-    headers = ["T/r", "Nomi", "Kodi", "Narxi", "Birligi", "Kirim", "Chiqim", "Qoldiq"]
+    headers = ["T/r", "Nomi", "Kodi", "Narxi", "Birligi", "Boshlang'ich", "Kirim", "Chiqim", "Qoldiq"]
     ws.append(headers)
     center = Alignment(horizontal="center", vertical="center", wrap_text=True)
     # Standart, qalin/qora bo'lmagan ochiq kulrang chiziq (odatiy Excel katak
@@ -131,25 +131,37 @@ def export_mat_info_xlsx(request):
     # Har bir material 2 qatorga yoziladi: yuqorisida soni, pastida summasi -
     # orasiga chiziq (border) tortiladi, xuddi kasr chizig'idek. Nomi/Kodi/
     # Narxi/Birligi/T-r ustunlari ikkala qatorga vertikal birlashtiriladi.
+    total_sums = [0, 0, 0, 0]       # boshlang'ich, kirim, chiqim, qoldiq summalari (jami qator uchun)
     for i, row in enumerate(table_rows, start=1):
         m = row["material"]
         price = m.price or 0
-        income = row["income"]
-        outcome = row["outcome"]
-        balance = row["current_balance"]
+        counts = [row["initial_balance"], row["income"], row["outcome"], row["current_balance"]]
+        sums = [n * price for n in counts]
+        total_sums = [t + s for t, s in zip(total_sums, sums)]
 
         top = ws.max_row + 1
         bottom = top + 1
-        ws.append([i, m.name, m.code or "", price, (m.unit.name if m.unit_id else ""), income, outcome, balance])
-        ws.append([None, None, None, None, None, income * price, outcome * price, balance * price])
+        ws.append([i, m.name, m.code or "", price, (m.unit.name if m.unit_id else ""), *counts])
+        ws.append([None, None, None, None, None, *sums])
 
         for col in range(1, 6):
             ws.merge_cells(start_row=top, start_column=col, end_row=bottom, end_column=col)
             ws.cell(row=top, column=col).alignment = center
-        for col in range(6, 9):
+        for col in range(6, 10):
             ws.cell(row=top, column=col).alignment = center
             ws.cell(row=top, column=col).border = divider
             ws.cell(row=bottom, column=col).alignment = center
+
+    # Oxirida jami summa: boshlang'ich, kirim, chiqim va qoldiq ustunlari bo'yicha
+    total_row = ws.max_row + 1
+    ws.append(["Jami summa", None, None, None, None, *total_sums])
+    ws.merge_cells(start_row=total_row, start_column=1, end_row=total_row, end_column=5)
+    top_line = Border(top=Side(style="thin", color="808080"))
+    for col in range(1, len(headers) + 1):
+        cell = ws.cell(row=total_row, column=col)
+        cell.font = Font(bold=True)
+        cell.alignment = center
+        cell.border = top_line
     for col in range(1, len(headers) + 1):
         ws.column_dimensions[get_column_letter(col)].width = 16
 
