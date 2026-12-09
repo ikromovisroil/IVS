@@ -1,0 +1,16 @@
+{
+  "venvPath": ".",
+  "venv": "venv",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "basic",
+  "exclude": [
+    "venv",
+    "frontend",
+    "static",
+    "media",
+    "media_private",
+    "logs",
+    "**/__pycache__",
+    "**/node_modules"
+  ]
+}
