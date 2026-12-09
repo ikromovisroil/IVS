@@ -11,7 +11,7 @@ from django.utils import timezone
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import black, red
 from reportlab.lib.utils import ImageReader
-from PyPDF2 import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter
 from qrcode.constants import ERROR_CORRECT_M
 from .models import Deed
 
@@ -197,8 +197,8 @@ def sign_pdf_inplace(pdf_path: str, request, approver_name: str, deed_id: int) -
                 overlay_reader = PdfReader(BytesIO(overlay_bytes))
                 overlay_page = overlay_reader.pages[0]
 
-                page.merge_page(overlay_page)
-                writer.add_page(page)
+                # pypdf 7+: sahifa avval writer'ga biriktirilishi kerak, keyin ustiga overlay qo'yiladi
+                writer.add_page(page).merge_page(overlay_page)
                 logger.debug("Sahifa %d imzo urildi", i + 1)
 
             # Yozish uchun papka mavjudligini tekshirish

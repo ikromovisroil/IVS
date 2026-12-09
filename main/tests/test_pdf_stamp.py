@@ -2,7 +2,7 @@
 import io
 
 from django.test import SimpleTestCase
-from PyPDF2 import PdfReader, PdfWriter
+from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
 from main.utils import build_overlay_pdf_bytes
@@ -21,9 +21,8 @@ def _stamped_text(code):
     overlay = PdfReader(io.BytesIO(
         build_overlay_pdf_bytes(595, 842, "REPORT.YATM.UZ tizimi orqali sinov", "https://report.yatm.uz/x/1/", code=code)
     )).pages[0]
-    page.merge_page(overlay)
     writer = PdfWriter()
-    writer.add_page(page)
+    writer.add_page(page).merge_page(overlay)
     out = io.BytesIO()
     writer.write(out)
     return PdfReader(io.BytesIO(out.getvalue())).pages[0].extract_text()

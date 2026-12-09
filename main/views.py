@@ -9,7 +9,7 @@ import tempfile
 import unicodedata
 import zipfile
 from datetime import datetime, timedelta
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required

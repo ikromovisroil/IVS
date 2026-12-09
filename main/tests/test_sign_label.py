@@ -4,7 +4,7 @@ import tempfile
 
 from django.test import TestCase
 from django.utils import timezone
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
 from main.models import Deed
