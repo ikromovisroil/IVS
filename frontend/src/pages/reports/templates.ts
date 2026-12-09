@@ -15,6 +15,15 @@ function signRow(left: string, right: string, align = 'left'): string {
   </tr></tbody></table></div>`
 }
 
+/** Ikki tashkilot imzosi orasida bo'sh oraliq bilan: 48% / 4% / 48% (Dalolatnoma) */
+function signRowGap(left: string, right: string, align = 'left'): string {
+  const cols = '<colgroup><col style="width:48%;"><col style="width:4%;"><col style="width:48%;"></colgroup>'
+  const cell = (html: string) => `<td style="border:1px solid #fff;text-align:${align};">${html}</td>`
+  return `<div><table style="border-collapse:collapse;width:100%;">${cols}<tbody><tr>
+    ${cell(left)}${cell('')}${cell(right)}
+  </tr></tbody></table></div>`
+}
+
 const th = (text: string, extra = '', bold = true) =>
   `<td style="border:1px solid #000;font-size:8pt;text-align:center;${bold ? 'font-weight:bold;' : ''}"${extra}>${text}</td>`
 
@@ -66,7 +75,7 @@ export const DOCUMENT_TEMPLATE = `<div style="font-size:10pt;">
   <div></div>
   <div id="liable_page1"></div>
   <div></div><div></div><div></div>
-  ${signRow(
+  ${signRowGap(
     `<b><span id="org_name"></span> <span id="dep_name"></span> <span id="receiver_rank"></span></b><br><br><b id="receiver_name"></b>`,
     `<b>“O‘zbekiston Respublikasi Iqtisodiyot va moliya vazirligi huzuridagi Axborot texnologiyalari markazi” DUK <span id="sender_rank"></span></b><br><br><b id="sender_name"></b>`,
     'center',
