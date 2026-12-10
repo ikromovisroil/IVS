@@ -14,6 +14,7 @@ import { EMPTY_STRUCTURE, STRUCTURE_KEYS, formatDate, pickQuery, useParamState }
 import type { Structure } from './shared'
 import { DateRange, Stat, StatsTabs, StructureFilters } from './ui'
 import './stats.css'
+import ClipText from '../../components/ClipText'
 
 interface Row {
   id: number
@@ -137,9 +138,9 @@ export default function OrganizationsStatsPage() {
       key: 'full_name',
       label: t('F.I.O'),
       width: '26%',
-      render: (r) => <CellUser name={r.full_name} sub={r.rank ?? undefined} initials={initials(r.full_name)} color={avatarColor(r.id)} size={32} />,
+      render: (r) => <CellUser name={r.full_name} sub={r.rank ? <ClipText text={r.rank} /> : undefined} initials={initials(r.full_name)} color={avatarColor(r.id)} size={32} />,
     },
-    { key: 'rank', label: t('Lavozim'), render: (r) => r.rank ?? '' },
+    { key: 'rank', label: t('Lavozim'), render: (r) => (r.rank ? <ClipText text={r.rank} /> : '') },
     { key: 'department', label: t('Departament'), render: (r) => r.department ?? '' },
     { key: 'directorate', label: t('Boshqarma'), render: (r) => r.directorate ?? '' },
     { key: 'division', label: t("Bo'lim"), render: (r) => r.division ?? '' },

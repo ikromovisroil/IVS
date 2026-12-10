@@ -13,8 +13,9 @@ import { SPA, useDeed, useRefresh } from './api'
 import MultiPicker from './MultiPicker'
 import type { Deed, EditOptions, EmployeeOption } from './types'
 import './messages.css'
+import { clip } from '../../lib/format'
 
-const label = (e: EmployeeOption) => (e.rank_name ? `${e.full_name} (${e.rank_name})` : e.full_name)
+const label = (e: EmployeeOption) => (e.rank_name ? `${e.full_name} (${clip(e.rank_name)})` : e.full_name)
 const toOptions = (xs: EmployeeOption[]) => xs.map((e) => ({ value: e.id, label: label(e) }))
 
 /** Ko'rsatishdan oldin xavfli teg va atributlarni olib tashlaydi (server saqlashda sanitize_deed_body ishlatadi). */

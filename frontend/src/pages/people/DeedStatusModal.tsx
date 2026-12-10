@@ -8,6 +8,7 @@ import { api } from '../../api/client'
 import { useT } from '../../i18n'
 import { formatDateTime } from './api'
 import type { DeedPerson, DeedRow, SignStatus } from './api'
+import ClipText from '../../components/ClipText'
 
 const SIGN: Record<SignStatus, { tone: BadgeProps['tone']; label: string }> = {
   viewed: { tone: 'warning', label: 'Kutilmoqda#hujjat' },
@@ -35,7 +36,7 @@ const base: DataTableColumn<PartyRow>[] = [
     render: (r) => (
       <span className="ivs-people-wrap" style={{ display: 'block' }}>
         {r.person?.full_name || ''}
-        {r.person?.rank_name && <span style={{ display: 'block', color: 'var(--text-sub-600)' }}>{r.person.rank_name}</span>}
+        {r.person?.rank_name && <span style={{ display: 'block', color: 'var(--text-sub-600)' }}><ClipText text={r.person.rank_name} /></span>}
       </span>
     ),
   },

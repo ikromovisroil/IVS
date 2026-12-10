@@ -6,7 +6,7 @@ import Modal from '../../components/Modal'
 import { useToast } from '../../components/toast'
 import { API, api } from '../../api/client'
 import { useT } from '../../i18n'
-import { formatNumber } from '../../lib/format'
+import { clip, formatNumber } from '../../lib/format'
 import { errorText, money } from '../technics/util'
 import { SPA } from '../technics/api'
 import { Kv } from '../technics/TechnicsDetail'
@@ -139,7 +139,7 @@ export default function MaterialImportDialog({ onClose }: { onClose: () => void 
           label={t('Moddiy-javobgar xodim')}
           placeholder={org ? t('Tanlang...') : t('Avval tashkilotni tanlang')}
           disabled={!org}
-          options={(options.data?.employees ?? []).map((e) => ({ value: e.id, label: e.rank ? `${e.full_name} (${e.rank})` : e.full_name }))}
+          options={(options.data?.employees ?? []).map((e) => ({ value: e.id, label: e.rank ? `${e.full_name} (${clip(e.rank)})` : e.full_name }))}
           value={employee}
           onChange={(v) => {
             setEmployee(v === null ? null : Number(v))

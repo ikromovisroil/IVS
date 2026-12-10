@@ -131,7 +131,7 @@ export default function MovementsPage() {
           icon="ri-history-line"
           title="Material harakatlar tarixi"
           subtitle={`${open.name} · ${date1} — ${date2}`}
-          width={860}
+          width={1180}
           footer={
             <Button size="lg" onClick={() => setOpen(null)}>
               {t('Yopish')}
@@ -143,7 +143,7 @@ export default function MovementsPage() {
               rows={open.movements.map((m, i) => ({ ...m, i }))}
               getRowId={(m) => m.i}
               rowHeight={52}
-              minWidth={720}
+              minWidth={960}
               caption={t('Harakatlar')}
               columns={[
                 { key: 'i', label: t('T/r'), width: '6%', render: (m) => m.i + 1 },

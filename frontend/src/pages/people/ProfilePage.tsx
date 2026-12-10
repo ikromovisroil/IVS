@@ -8,6 +8,7 @@ import { useT } from '../../i18n'
 import { formatDateTime } from './api'
 import type { Profile } from './api'
 import './people.css'
+import ClipText from '../../components/ClipText'
 
 function Row({ label, value, mono }: { label: string; value: string | null | undefined; mono?: boolean }) {
   const t = useT()
@@ -35,7 +36,7 @@ export default function ProfilePage() {
               <div className="ivs-people-card-body">
                 <Avatar initials={initials(p.full_name)} name={p.full_name} size={64} fontSize={22} color={avatarColor(p.id)} />
                 <h2 className="type-h5">{p.full_name}</h2>
-                <p className="type-para-sm ivs-people-note">{p.rank_name || t('Lavozim kiritilmagan')}</p>
+                <p className="type-para-sm ivs-people-note">{p.rank_name ? <ClipText text={p.rank_name} /> : t('Lavozim kiritilmagan')}</p>
                 {p.organization_type && (
                   <Badge tone={p.organization_type === 'worker' ? 'primary' : 'teal'} dot>
                     {t(p.organization_type === 'worker' ? 'ATM xodimi' : 'Mijoz tashkilot')}

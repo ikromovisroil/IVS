@@ -1417,7 +1417,7 @@ class OrderViewSet(
 
     def _base_queryset(self):
         qs = Order.objects.select_related(
-            'goal', 'goal__organization', 'sender', 'receiver', 'user', 'technics',
+            'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
         ).prefetch_related('materials__material', 'deeds').all()
 
         user = self.request.user
@@ -1473,7 +1473,7 @@ class OrderViewSet(
         user = self.request.user
         # Ro'yxatlar saytdagidek alohida mantiqda (aloqadorlik cheklovidan mustaqil)
         qs = Order.objects.select_related(
-            'goal', 'goal__organization', 'sender', 'receiver', 'user', 'technics',
+            'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
         ).prefetch_related('materials__material', 'deeds').filter(goal__organization__type="worker")
 
         if role == "sender":
@@ -1526,7 +1526,7 @@ class OrderViewSet(
                 except PermissionDenied:
                     pass
             return Order.objects.select_related(
-                'goal', 'goal__organization', 'sender', 'receiver', 'user', 'technics',
+                'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
             ).prefetch_related('materials__material', 'deeds').filter(cond)
         return base
 
@@ -1941,7 +1941,7 @@ class OrderViewSet(
         user = self.request.user
         self._barn_guard(employee)
         qs = Order.objects.select_related(
-            'goal', 'goal__organization', 'sender', 'receiver', 'user', 'technics',
+            'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
         ).prefetch_related('materials__material', 'deeds').filter(goal__organization__type="client")
 
         if role == "barn_sender":

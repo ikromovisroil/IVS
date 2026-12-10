@@ -5,6 +5,7 @@ import type { useT } from '../../i18n'
 import { PAGE_SIZE } from './hooks'
 import { ORDER_STATUS, formatDateTime } from './types'
 import type { Order } from './types'
+import ClipText from '../../components/ClipText'
 
 /** Ustunlar: T/r, Ariza №, (Muallif | Ijrochi), Ariza maqsadi, Holati, ...qo'shimcha, Yuborilgan sana. */
 export function orderColumns(opts: {
@@ -35,7 +36,7 @@ export function orderColumns(opts: {
           label: t('Muallif'),
           width: '24%',
           render: (r) =>
-            r.sender_name ? <CellUser name={r.sender_name} initials={initials(r.sender_name)} color={avatarColor(r.sender ?? 0)} /> : '—',
+            r.sender_name ? <CellUser name={r.sender_name} sub={r.sender_rank ? <ClipText text={r.sender_rank} /> : undefined} initials={initials(r.sender_name)} color={avatarColor(r.sender ?? 0)} /> : '—',
         }
       : {
           key: 'receiver',
@@ -43,7 +44,7 @@ export function orderColumns(opts: {
           width: '22%',
           render: (r) =>
             r.receiver_name ? (
-              <CellUser name={r.receiver_name} initials={initials(r.receiver_name)} color={avatarColor(r.receiver ?? 0)} />
+              <CellUser name={r.receiver_name} sub={r.receiver_rank ? <ClipText text={r.receiver_rank} /> : undefined} initials={initials(r.receiver_name)} color={avatarColor(r.receiver ?? 0)} />
             ) : (
               <span className="ivs-orders-muted">{t('Biriktirilmagan')}</span>
             ),

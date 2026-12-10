@@ -29,10 +29,12 @@ export interface BarnOrder {
   goal_name: string | null
   sender: number | null
   sender_name: string | null
+  sender_rank?: string | null
   message_sender: string | null
   rating: number | null
   receiver: number | null
   receiver_name: string | null
+  receiver_rank?: string | null
   message_receiver: string | null
   user: number | null
   user_name: string | null

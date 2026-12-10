@@ -22,6 +22,7 @@ import EmployeePermissions from './EmployeePermissions'
 import StructureTree from './StructureTree'
 import type { StructurePick } from './StructureTree'
 import './people.css'
+import ClipText from '../../components/ClipText'
 
 const PAGE_SIZE = 20
 const FILTERS = ['organization', 'region', 'department', 'directorate', 'division', 'search', 'status'] as const
@@ -113,7 +114,7 @@ export default function EmployeesPage() {
       width: '28%',
       render: (r) => <CellUser name={r.full_name || '—'} sub={r.department_name || r.organization_name || undefined} initials={initials(r.full_name || '?')} color={avatarColor(r.id)} />,
     },
-    { key: 'rank', label: t('Lavozimi'), width: '22%', render: (r) => <span className="ivs-people-wrap">{r.rank_name || ''}</span> },
+    { key: 'rank', label: t('Lavozimi'), width: '22%', render: (r) => <span className="ivs-people-wrap">{r.rank_name ? <ClipText text={r.rank_name} /> : ''}</span> },
     { key: 'pinfl', label: t('PINFL'), width: '14%', render: (r) => <span className="ivs-people-mono">{r.pinfl || ''}</span> },
     {
       key: 'phone',

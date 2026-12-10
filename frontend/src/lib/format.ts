@@ -9,6 +9,12 @@ export function formatNumber(value: number | string | null | undefined): string 
   return numberFormat.format(n)
 }
 
+/** Uzun matnni max belgigacha qisqartiradi: "…" bilan tugaydi (lavozimlar uchun, standart 50). */
+export function clip(text: string | null | undefined, max = 50): string {
+  const s = (text ?? '').trim()
+  return s.length > max ? `${s.slice(0, max).trimEnd()}…` : s
+}
+
 /** "Ikromov Isroil" → "II"; bitta so'z → birinchi ikki harf */
 export function initials(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)

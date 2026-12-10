@@ -27,6 +27,7 @@ import { Donut, HoverTip, Sparkline, StackBar, TipRow, TrendChart } from './char
 import type { Part } from './charts'
 import type { Overview } from './types'
 import './dashboard.css'
+import ClipText from '../../components/ClipText'
 
 const PERIODS = ['7', '30', '90']
 
@@ -313,7 +314,7 @@ export default function DashboardPage() {
       width: '28%',
       render: (r) =>
         r.sender ? (
-          <CellUser name={r.sender.name} sub={r.sender.organization || r.sender.rank || undefined} initials={initials(r.sender.name)} color={avatarColor(r.sender.id)} />
+          <CellUser name={r.sender.name} sub={r.sender.organization || (r.sender.rank ? <ClipText text={r.sender.rank} /> : undefined)} initials={initials(r.sender.name)} color={avatarColor(r.sender.id)} />
         ) : (
           null
         ),

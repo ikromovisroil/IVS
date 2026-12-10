@@ -14,6 +14,7 @@ import type { MyTechnics, TechnicsRow } from './api'
 import { SPA } from './api'
 import { StatusTag } from './TechnicsDetail'
 import './technics.css'
+import ClipText from '../../components/ClipText'
 
 const PAGE_SIZE = 20
 
@@ -52,7 +53,7 @@ export default function MyTechnicsPage() {
     return out
   }, [data.data, page, pageCount])
 
-  const person = (name: string, rank: string | null, id: number) => <CellUser name={name} sub={rank ? `"${rank}"` : undefined} initials={initials(name)} color={avatarColor(id)} />
+  const person = (name: string, rank: string | null, id: number) => <CellUser name={name} sub={rank ? <ClipText text={`"${rank}"`} /> : undefined} initials={initials(name)} color={avatarColor(id)} />
 
   const columns: DataTableColumn<Row>[] = [
     {

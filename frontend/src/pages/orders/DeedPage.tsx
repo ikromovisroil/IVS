@@ -9,6 +9,7 @@ import { useT } from '../../i18n'
 import { htmlOf, useRichEdit } from '../../components/richText'
 import { ExecuteShell } from './ExecutePages'
 import './orders.css'
+import { clip } from '../../lib/format'
 
 interface DeedData {
   order: { id: number; sender_name: string; organization_name: string | null }
@@ -112,7 +113,7 @@ export default function DeedPage() {
               <Select
                 label={t('Imzolovchi xodim *')}
                 placeholder={t('Tanlang...')}
-                options={(q.data?.employees ?? []).map((e) => ({ value: e.id, label: e.rank ? `${e.full_name} — ${e.rank}` : e.full_name }))}
+                options={(q.data?.employees ?? []).map((e) => ({ value: e.id, label: e.rank ? `${e.full_name} — ${clip(e.rank)}` : e.full_name }))}
                 value={signer}
                 onChange={(v) => setSigner(v == null ? null : Number(v))}
                 error={!!errors.sender}

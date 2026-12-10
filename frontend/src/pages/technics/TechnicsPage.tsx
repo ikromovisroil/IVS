@@ -30,6 +30,7 @@ import { useTechnicsRefs } from './refs'
 import { useStatusOptions } from './status'
 import StatsStrip from './StatsStrip'
 import './technics.css'
+import ClipText from '../../components/ClipText'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['search', 'group', 'category', 'status', 'organization', 'region', 'department', 'directorate', 'division'] as const
@@ -171,11 +172,11 @@ export default function TechnicsPage() {
         if (row.kind === 'head') return <span className="type-label-sm ivs-muted ivs-noact">{t("Texnikasi yo'q xodimlar")}</span>
         if (row.kind === 'emp') {
           const { emp } = row
-          return <CellUser name={emp.full_name} sub={emp.rank_name ? `"${emp.rank_name}"` : undefined} initials={initials(emp.full_name)} color={avatarColor(emp.id)} />
+          return <CellUser name={emp.full_name} sub={emp.rank_name ? <ClipText text={`"${emp.rank_name}"`} /> : undefined} initials={initials(emp.full_name)} color={avatarColor(emp.id)} />
         }
         const r = row.tex
         return !groups.has(r.id) ? null : r.employee_name ? (
-          <CellUser name={r.employee_name} sub={r.employee_rank ? `"${r.employee_rank}"` : r.department_name || undefined} initials={initials(r.employee_name)} color={avatarColor(r.employee ?? 0)} />
+          <CellUser name={r.employee_name} sub={r.employee_rank ? <ClipText text={`"${r.employee_rank}"`} /> : r.department_name || undefined} initials={initials(r.employee_name)} color={avatarColor(r.employee ?? 0)} />
         ) : (
           <CellUser name={t('Biriktirilmagan#ombor')} sub={r.department_name || r.directorate_name || r.division_name || t('Omborxonada')} initials="—" color="gray" />
         )

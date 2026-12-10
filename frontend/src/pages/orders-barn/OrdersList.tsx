@@ -11,6 +11,7 @@ import type { DetailMode } from './OrderDetailModal'
 import { OrderStatus } from './status'
 import type { BarnOrder, BarnRole } from './types'
 import { useT } from '../../i18n'
+import ClipText from '../../components/ClipText'
 
 /** Jadval ustunlari — eski sahifalardagi tartibda */
 export type ColumnKey = 'sender' | 'receiver' | 'user' | 'files'
@@ -24,9 +25,9 @@ interface Props {
   emptyDescription?: string
 }
 
-function person(name: string | null, id: number | null, sub?: string) {
+function person(name: string | null, id: number | null, rank?: string | null) {
   if (!name) return null
-  return <CellUser name={name} sub={sub} initials={initials(name)} color={avatarColor(id ?? name)} size={32} />
+  return <CellUser name={name} sub={rank ? <ClipText text={rank} /> : undefined} initials={initials(name)} color={avatarColor(id ?? name)} size={32} />
 }
 
 /** Arizalar ro'yxati (20 tadan, sahifalash serverda) + tafsilotlar oynasi (?order=<id> — havola bilan ochiladi). */
@@ -63,8 +64,8 @@ export default function OrdersList({ role, mode, columns, poll, emptyText, empty
       ),
     },
   ]
-  if (columns.includes('sender')) cols.push({ key: 'sender', label: t('Muallif'), render: (r) => person(r.sender_name, r.sender) })
-  if (columns.includes('receiver')) cols.push({ key: 'receiver', label: t('Ijrochi'), render: (r) => person(r.receiver_name, r.receiver) })
+  if (columns.includes('sender')) cols.push({ key: 'sender', label: t('Muallif'), render: (r) => person(r.sender_name, r.sender, r.sender_rank) })
+  if (columns.includes('receiver')) cols.push({ key: 'receiver', label: t('Ijrochi'), render: (r) => person(r.receiver_name, r.receiver, r.receiver_rank) })
   if (columns.includes('user')) cols.push({ key: 'user', label: t('Tasdiqladi'), render: (r) => person(r.user_name, r.user) })
   cols.push(
     {

@@ -8,12 +8,13 @@ import Modal from '../../components/Modal'
 import { useToast } from '../../components/toast'
 import { api } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
-import { avatarColor, initials } from '../../lib/format'
+import { avatarColor, clip, initials } from '../../lib/format'
 import { useT } from '../../i18n'
 import { useRefresh } from './api'
 import MultiPicker from './MultiPicker'
 import { CONSENT_STATUS, SIGN_STATUS, formatDateTime } from './status'
 import type { Deed, DeedConsent, DeedPerson, PublicDeed, SignStatus } from './types'
+import ClipText from '../../components/ClipText'
 
 interface SignerRow {
   key: 'sender' | 'receiver'
@@ -28,7 +29,7 @@ function Person({ p, name }: { p: DeedPerson | null; name?: string | null }) {
   const full = p?.full_name ?? name
   // Shaxs ko'rsatilmagan (masalan, tizim yaratgan talabnoma) — bo'sh avatar emas, oddiy chiziqcha
   if (!full) return null
-  return <CellUser name={full} sub={p?.rank_name || undefined} initials={initials(full)} color={avatarColor(p?.id ?? full)} />
+  return <CellUser name={full} sub={p?.rank_name ? <ClipText text={p.rank_name} /> : undefined} initials={initials(full)} color={avatarColor(p?.id ?? full)} />
 }
 
 /** Holat belgisi, ostida (bo'lsa) sana va vaqt — alohida "Sana" ustuni joy olmasin. */
@@ -109,7 +110,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       label: t('F.I.O'),
       width: '30%',
       render: (r) => (
-        <CellUser name={r.employee_name || '—'} sub={r.employee_rank || undefined} initials={initials(r.employee_name || '?')} color={avatarColor(r.employee ?? 0)} />
+        <CellUser name={r.employee_name || '—'} sub={r.employee_rank ? <ClipText text={r.employee_rank} /> : undefined} initials={initials(r.employee_name || '?')} color={avatarColor(r.employee ?? 0)} />
       ),
     },
     {
@@ -226,7 +227,7 @@ function AddConsentsModal({ deedId, onClose }: { deedId: number; onClose: () => 
 
   const options = (candidates.data?.results ?? []).map((c) => ({
     value: c.id,
-    label: c.rank_name ? `${c.full_name} — ${c.rank_name}` : c.full_name,
+    label: c.rank_name ? `${c.full_name} — ${clip(c.rank_name)}` : c.full_name,
   }))
 
   return (

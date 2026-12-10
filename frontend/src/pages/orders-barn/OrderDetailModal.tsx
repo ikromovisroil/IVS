@@ -15,6 +15,7 @@ import { OrderStatus } from './status'
 import type { BarnOrderDetail, Person } from './types'
 import { useT } from '../../i18n'
 import { useCtxT } from './i18n'
+import ClipText from '../../components/ClipText'
 
 /**
  * Qaysi sahifadan ochilgani — pastki tugmalar va materiallar jadvali shunga qarab:
@@ -473,7 +474,7 @@ function PersonRows({ person, title, icon }: { person: Person | null; title: str
   return (
     <>
       <Row label={title} icon={icon}>
-        <span className="type-label-sm">{person.full_name}</span> {person.rank && <span className="ob-muted">{person.rank}</span>}
+        <span className="type-label-sm">{person.full_name}</span> {person.rank && <span className="ob-muted"><ClipText text={person.rank} /></span>}
       </Row>
       <Row label="Tashkilot" icon="ri-building-line">
         {org.length ? org.map((o) => <div key={o}>{o}</div>) : null}

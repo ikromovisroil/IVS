@@ -10,6 +10,7 @@ import { SPA, useRefresh } from './api'
 import FilePicker from './FilePicker'
 import MultiPicker from './MultiPicker'
 import { KIND_OPTIONS } from './status'
+import { clip } from '../../lib/format'
 
 const MAX_ATTACHMENTS = 10
 const num = (v: string | number | null) => (v == null ? null : Number(v))
@@ -69,7 +70,7 @@ export default function CreateDeedModal({ onClose }: { onClose: () => void }) {
   const toOptions = (xs?: Option[]) => (xs ?? []).map((o) => ({ value: o.id, label: o.text }))
   const agreementOptions = (agreementList.data ?? [])
     .filter((a) => a.id !== form.receiver)
-    .map((a) => ({ value: a.id, label: a.rank ? `${a.full_name} (${a.rank})` : a.full_name }))
+    .map((a) => ({ value: a.id, label: a.rank ? `${a.full_name} (${clip(a.rank)})` : a.full_name }))
 
   const save = useMutation({
     mutationFn: () => {

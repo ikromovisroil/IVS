@@ -524,6 +524,8 @@ class OrderSerializer(serializers.ModelSerializer):
     goal_organization_name = serializers.CharField(source='goal.organization.name', read_only=True)
     sender_name = serializers.CharField(source='sender.full_name', read_only=True)
     receiver_name = serializers.CharField(source='receiver.full_name', read_only=True)
+    sender_rank = serializers.CharField(source='sender.rank.name', read_only=True, default=None)
+    receiver_rank = serializers.CharField(source='receiver.rank.name', read_only=True, default=None)
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     technics_name = serializers.CharField(source='technics.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
@@ -534,9 +536,9 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = [
             'id', 'goal_organization_id', 'goal_organization_name', 'goal', 'goal_name',
-            'sender', 'sender_name', 'message_sender',
+            'sender', 'sender_name', 'sender_rank', 'message_sender',
             'technics', 'technics_name', 'rating',
-            'receiver', 'receiver_name', 'message_receiver',
+            'receiver', 'receiver_name', 'receiver_rank', 'message_receiver',
             'user', 'user_name', 'message_user',
             'status', 'status_display',
             'receiver_seen', 'sender_seen', 'user_seen',

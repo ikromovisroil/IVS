@@ -23,6 +23,7 @@ import RowClick from '../../components/RowClick'
 import { SIGN_STATUS, deedStatus, formatDateTime } from './status'
 import type { Deed } from './types'
 import './messages.css'
+import ClipText from '../../components/ClipText'
 
 const PAGE_SIZE = 20
 
@@ -116,7 +117,7 @@ export default function DeedListPage({ box }: { box: Box }) {
     {
       key: 'user',
       label: t("Jo'natuvchi"),
-      render: (r) => <CellUser avatar={false} name={r.user_info?.full_name || '—'} sub={r.user_info?.rank_name || undefined} />,
+      render: (r) => <CellUser avatar={false} name={r.user_info?.full_name || '—'} sub={r.user_info?.rank_name ? <ClipText text={r.user_info.rank_name} /> : undefined} />,
     },
     {
       key: 'signers',

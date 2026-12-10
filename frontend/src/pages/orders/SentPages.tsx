@@ -17,6 +17,7 @@ import { orderColumns } from './columns'
 import { useOrderList } from './hooks'
 import type { Order, OrderDetail, OrderRole } from './types'
 import './orders.css'
+import ClipText from '../../components/ClipText'
 
 function useSentTabs(): PageTab[] {
   const me = useMe()
@@ -143,7 +144,7 @@ function SentList({ role, onBehalf = false }: { role: OrderRole; onBehalf?: bool
               label: t('Muallif'),
               width: '20%',
               render: (r: Order) =>
-                r.sender_name ? <CellUser name={r.sender_name} initials={initials(r.sender_name)} color={avatarColor(r.sender ?? 0)} /> : '—',
+                r.sender_name ? <CellUser name={r.sender_name} sub={r.sender_rank ? <ClipText text={r.sender_rank} /> : undefined} initials={initials(r.sender_name)} color={avatarColor(r.sender ?? 0)} /> : '—',
             },
           ]
         : []),

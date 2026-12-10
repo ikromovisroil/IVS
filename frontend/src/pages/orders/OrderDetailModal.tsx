@@ -6,6 +6,7 @@ import { useT } from '../../i18n'
 import { useOrderDetail } from './hooks'
 import { ORDER_STATUS, formatDateTime, formatPrice } from './types'
 import type { OrderDetail, OrderMaterial, Person } from './types'
+import ClipText from '../../components/ClipText'
 
 function Row({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
   const t = useT()
@@ -24,7 +25,7 @@ function PersonName({ p }: { p: Person | null }) {
   if (!p) return null
   return (
     <>
-      {p.full_name} {p.rank && <span className="ivs-orders-muted">{p.rank}</span>}
+      {p.full_name} {p.rank && <span className="ivs-orders-muted"><ClipText text={p.rank} /></span>}
     </>
   )
 }
