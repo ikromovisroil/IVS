@@ -58,6 +58,24 @@ class ReportsApiTests(TestCase):
     def login(self, emp):
         self.client.force_login(emp.user)
 
+    # ── dalolatnoma: kategoriyasiz shartnomalar ──
+    def test_document_preview_unattached_contracts(self):
+        liable = Liable.objects.get(employee=self.worker)
+        bare = Contract.objects.create(name="2.7. Aloqa kanallarini ma'murlash")
+        with_cat = Contract.objects.create(name="2.1. Serverlar")
+        from main.models import Category
+        with_cat.categories.add(Category.objects.create(name="Server"))
+        liable.contracts.add(bare, with_cat)
+        self.login(self.worker)
+        r = self.client.get(f"{URL}data/document-preview/", {"unattached": 1})
+        self.assertEqual(r.status_code, 200)
+        got = r.json()["contracts"]
+        # "1.1. Kompyuterlar" ham kategoriyasiz — ro'yxatda; kategoriyali "2.1" yo'q
+        self.assertIn(str(bare.id), got)
+        self.assertNotIn(str(with_cat.id), got)
+        self.assertEqual(got[str(bare.id)]["count"], 0)
+        self.assertEqual(got[str(bare.id)]["items"], [])
+
     # ── meta / ruxsatlar ──
     def test_meta_requires_login(self):
         self.assertIn(self.client.get(URL).status_code, (401, 403))

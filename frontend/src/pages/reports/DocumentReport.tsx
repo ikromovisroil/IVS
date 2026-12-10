@@ -83,9 +83,10 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
   const [agreements, setAgreements] = useState<number[]>([])
   const [files, setFiles] = useState<File[]>([])
   // Qidiruv natijasi va tanlangan 0 dona shartnomalar (kategoriya biriktirilmagan)
-  const [contracts, setContracts] = useState<Record<string, Contract>>({})
+  const [contracts, setContracts] = useState<Record<string, Contract> | null>(null) // null — hali yuklanmagan
   const [shown, setShown] = useState<Set<number>>(new Set())
-  const unattached = sortedContracts(contracts).filter(isUnattached)
+  const [searched, setSearched] = useState(false) // chekboxlar faqat "Qidirish"dan keyin faol
+  const unattached = sortedContracts(contracts ?? {}).filter(isUnattached)
 
   const ready = !!org && !!region
   const deps = useDepartments(org, region, ready)
@@ -158,10 +159,12 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
     try {
       const res = await reportData<{ contracts: Record<string, Contract> }>('document-preview', { organization: org, department: dep, region })
       const found = res.contracts || {}
-      const none = new Set<number>()
+      // Oldin belgilangan (hali ham kategoriyasiz) shartnomalar belgisi saqlanadi
+      const keep = new Set([...shown].filter((id) => found[String(id)] && isUnattached(found[String(id)])))
       setContracts(found)
-      setShown(none)
-      const [p1, p2] = liablePages(found, none)
+      setShown(keep)
+      setSearched(true)
+      const [p1, p2] = liablePages(found, keep)
       doc.setHTML('#liable_page1', p1)
       doc.setHTML('#liable_page2', p2)
     } catch (e) {
@@ -175,8 +178,19 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
     if (on) next.add(id)
     else next.delete(id)
     setShown(next)
-    doc.setHTML('#liable_page1', liablePages(contracts, next)[0])
+    doc.setHTML('#liable_page1', liablePages(contracts ?? {}, next)[0])
   }
+
+  // Kirishda: tashkilot tanlanmasdan ham kategoriyasiz shartnomalar ro'yxati chiqadi (qidiruvdan keyin to'liq natija bilan almashadi)
+  useEffect(() => {
+    let alive = true
+    reportData<{ contracts: Record<string, Contract> }>('document-preview', { unattached: 1 })
+      .then((res) => alive && setContracts((cur) => cur ?? res.contracts ?? {}))
+      .catch(() => alive && setContracts((cur) => cur ?? {}))
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const resetDeps = () => {
     setDep(null)
@@ -224,15 +238,17 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
             />
           </FilterCard>
 
-          {unattached.length > 0 && (
-            <Widget icon="ri-file-list-3-line" title={t('Shartnomalar')}>
+          <Widget icon="ri-file-list-3-line" title={t('Shartnomalar')}>
+            {unattached.length > 0 ? (
               <div className="rep-fields">
                 {unattached.map((c) => (
-                  <Checkbox key={c.contract_id} label={c.contract_name} checked={shown.has(c.contract_id)} onChange={(on) => toggleShown(c.contract_id, on)} />
+                  <Checkbox key={c.contract_id} label={c.contract_name} checked={shown.has(c.contract_id)} disabled={!searched} onChange={(on) => toggleShown(c.contract_id, on)} />
                 ))}
               </div>
-            </Widget>
-          )}
+            ) : (
+              <p className="type-para-xs">{contracts ? t("Kategoriyasi biriktirilmagan shartnoma yo'q.") : t('Yuklanmoqda...')}</p>
+            )}
+          </Widget>
 
           <SignCard
             kind="document"

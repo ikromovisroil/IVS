@@ -886,6 +886,25 @@ def ajax_document_preview(request):
     if not employee:
         raise PermissionDenied
 
+    # ?unattached=1 — tashkilot tanlanmasdan: xodimga biriktirilgan, lekin kategoriyasi YO'Q shartnomalar (count=0).
+    # Dalolatnoma sahifasi ularni kirishda chekbox ro'yxati sifatida ko'rsatadi.
+    if request.GET.get("unattached") == "1":
+        bare = (
+            Contract.objects.filter(liable__employee=employee, categories__isnull=True)
+            .exclude(id__in=NO_CATEGORY_USE_ALL_TECHNICS_IDS)
+            .distinct().order_by("id")
+        )
+        return JsonResponse({"contracts": {
+            str(ct.id): {
+                "contract_id": ct.id,
+                "contract_name": ct.name or f"Shartnoma {ct.id}",
+                "count": 0,
+                "items": [],
+                "hide_page2": ct.id in SKIP_CONTRACT_IDS,
+            }
+            for ct in bare
+        }})
+
     dep_id = (request.GET.get("department") or "").strip()
     org_id = (request.GET.get("organization") or "").strip()
     region_id = (request.GET.get("region") or "").strip()
