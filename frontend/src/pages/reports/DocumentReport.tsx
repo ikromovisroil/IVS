@@ -1,6 +1,6 @@
 import FileUpload from '../../components/FileUpload'
 import { useEffect, useState } from 'react'
-import { Select } from '../../ds'
+import { Checkbox, Select, Widget } from '../../ds'
 import { useToast } from '../../components/toast'
 import { useT } from '../../i18n'
 import { reportData, useDepartments, useOrgEmployees } from './api'
@@ -41,13 +41,18 @@ function contractRows(c: Contract): string {
   return html
 }
 
-/** 1-sahifa (shartnomalar soni bilan) va 2-sahifa (1-ilova jadvallari) */
-function liablePages(contracts: Record<string, Contract>): [string, string] {
+/** Xodimga biriktirilgan, lekin kategoriyasi biriktirilmagan (0 dona) shartnomalar — hujjatda faqat tanlansa chiqadi. */
+const isUnattached = (c: Contract) => c.count === 0 && !c.items?.length
+
+const sortedContracts = (contracts: Record<string, Contract>) => Object.values(contracts).sort((a, b) => a.contract_id - b.contract_id)
+
+/** 1-sahifa (shartnomalar soni bilan) va 2-sahifa (1-ilova jadvallari). `shown` — tanlangan 0 dona shartnomalar. */
+function liablePages(contracts: Record<string, Contract>, shown: Set<number>): [string, string] {
   let page1 = ''
   let page2 = ''
   let group: string | null = null
-  Object.values(contracts)
-    .sort((a, b) => a.contract_id - b.contract_id)
+  sortedContracts(contracts)
+    .filter((c) => !isUnattached(c) || shown.has(c.contract_id))
     .forEach((c) => {
       const key = (c.contract_name || '').match(/^(\d+)\./)?.[1] ?? null
       if (key !== group) {
@@ -77,6 +82,10 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
   const [receiver, setReceiver] = useState<number | null>(null)
   const [agreements, setAgreements] = useState<number[]>([])
   const [files, setFiles] = useState<File[]>([])
+  // Qidiruv natijasi va tanlangan 0 dona shartnomalar (kategoriya biriktirilmagan)
+  const [contracts, setContracts] = useState<Record<string, Contract>>({})
+  const [shown, setShown] = useState<Set<number>>(new Set())
+  const unattached = sortedContracts(contracts).filter(isUnattached)
 
   const ready = !!org && !!region
   const deps = useDepartments(org, region, ready)
@@ -148,12 +157,25 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
     }
     try {
       const res = await reportData<{ contracts: Record<string, Contract> }>('document-preview', { organization: org, department: dep, region })
-      const [p1, p2] = liablePages(res.contracts || {})
+      const found = res.contracts || {}
+      const none = new Set<number>()
+      setContracts(found)
+      setShown(none)
+      const [p1, p2] = liablePages(found, none)
       doc.setHTML('#liable_page1', p1)
       doc.setHTML('#liable_page2', p2)
     } catch (e) {
       toast((e as Error).message || 'Xatolik yuz berdi', 'error')
     }
+  }
+
+  // Belgilash o'zgarsa faqat 1-sahifa qayta quriladi (shartnomalar o'z tartibida); 2-sahifa (1-ilova) tegilmaydi
+  const toggleShown = (id: number, on: boolean) => {
+    const next = new Set(shown)
+    if (on) next.add(id)
+    else next.delete(id)
+    setShown(next)
+    doc.setHTML('#liable_page1', liablePages(contracts, next)[0])
   }
 
   const resetDeps = () => {
@@ -201,6 +223,16 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
               }}
             />
           </FilterCard>
+
+          {unattached.length > 0 && (
+            <Widget icon="ri-file-list-3-line" title={t('Shartnomalar')}>
+              <div className="rep-fields">
+                {unattached.map((c) => (
+                  <Checkbox key={c.contract_id} label={c.contract_name} checked={shown.has(c.contract_id)} onChange={(on) => toggleShown(c.contract_id, on)} />
+                ))}
+              </div>
+            </Widget>
+          )}
 
           <SignCard
             kind="document"

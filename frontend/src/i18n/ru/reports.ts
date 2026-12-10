@@ -98,6 +98,7 @@ const ru: Record<string, string> = {
   'Tashkilot topilmadi': 'Организация не найдена',
   'Tashkilotlar topilmadi': 'Организации не найдены',
   "Xatolik yuz berdi. Qayta urinib ko'ring": 'Произошла ошибка. Повторите попытку',
+  'Shartnomalar': 'Договоры',
 }
 
 export default ru
