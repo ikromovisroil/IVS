@@ -32,6 +32,16 @@
   min-width: 0;
 }
 
+.msg-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.msg-section-head .msg-section-title {
+  margin: 0;
+}
 .msg-section-title {
   margin: 0 0 12px;
 }
@@ -104,16 +114,9 @@
   color: var(--text-sub-600);
 }
 
-.msg-add {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.msg-add-field {
-  flex: 1 1 auto;
-  min-width: 0;
+/* "Kelishuvchi qo'shish" oynasi: ro'yxat ochilganda oyna ichida skroll chiqmasin */
+.msg-add-body {
+  min-height: 380px;
 }
 
 .msg-picker {
@@ -216,13 +219,6 @@
   }
   .msg-sender > :first-child {
     grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 480px) {
-  .msg-add {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 

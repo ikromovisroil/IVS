@@ -109,25 +109,22 @@ def _deed_consents_open(deed):
     return not signed
 
 
-def _deed_consent_org_ids(deed, employee):
-    """deed_edit dagi bilan bir xil: imzolovchi, qabul qiluvchi va yuboruvchi tashkilotlari."""
-    ids = {employee.organization_id}
-    if deed.sender_id:
-        ids.add(deed.sender.organization_id)
-    if deed.receiver_id:
-        ids.add(deed.receiver.organization_id)
-    return [i for i in ids if i]
+def _deed_consent_scope(deed, employee):
+    """Kelishuvchi sifatida tanlash mumkin bo'lgan xodimlar (Q) — hamma uchun bir xil:
+    IVS (xizmat ko'rsatuvchi tashkilot) xodimlarining hammasi + hujjatning o'z tashkiloti (Deed.organization)
+    xodimlari — hujjat yaratilgan hududdagilar (Deed.user_region). Ular bo'sh bo'lsa — yaratuvchining tashkiloti/hududi."""
+    from django.db.models import Q
+    creator = deed.user
+    org_id = deed.organization_id or (creator.organization_id if creator else None)
+    region_id = deed.user_region_id or (creator.region_id if creator else None)
+    return Q(organization__type="worker") | Q(organization_id=org_id, region_id=region_id)
 
 
 def _can_add_consents(deed, employee):
-    """Yaratuvchi yoki (yaratuvchi ruxsat bergan, hali javob bermagan) imzolovchi qo'sha oladi."""
-    if deed.user_id == employee.id:
+    """Yaratuvchi, imzolovchilar va kelishuvchilar qo'sha oladi (hujjat imzolanmaguncha: _deed_consents_open alohida tekshiriladi)."""
+    if deed.user_id == employee.id or deed.sender_id == employee.id or deed.receiver_id == employee.id:
         return True
-    if deed.sender_id == employee.id:
-        return deed.sender_can_add_consent and deed.status_sender == "viewed"
-    if deed.receiver_id == employee.id:
-        return deed.receiver_can_add_consent and deed.status_receiver == "viewed"
-    return False
+    return deed.deedconsent_set.filter(employee_id=employee.id).exists()
 
 
 def _employee_has_full_scope(request):

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button, CellUser, DataTable, StatusChip, Switch } from '../../ds'
+import { Button, CellUser, DataTable, StatusChip } from '../../ds'
 import type { DataTableColumn } from '../../ds'
 import ConfirmDialog from '../../components/ConfirmDialog'
+import Modal from '../../components/Modal'
 import { useToast } from '../../components/toast'
 import { api } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
@@ -21,7 +22,6 @@ interface SignerRow {
   status: SignStatus
   date: string | null
   message: string | null
-  canAdd: boolean
 }
 
 function Person({ p, name }: { p: DeedPerson | null; name?: string | null }) {
@@ -56,13 +56,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
   const toast = useToast()
   const refresh = useRefresh()
   const [removing, setRemoving] = useState<DeedConsent | null>(null)
-
-  const toggle = useMutation({
-    mutationFn: ({ role, enabled }: { role: 'sender' | 'receiver'; enabled: boolean }) =>
-      api(`/deeds/${deed.id}/signer-consent/${role}/`, { method: 'POST', body: JSON.stringify({ enabled }) }),
-    onSuccess: () => refresh(),
-    onError: (e) => toast(e.message, 'error'),
-  })
+  const [adding, setAdding] = useState(false)
 
   const remove = useMutation({
     mutationFn: (c: DeedConsent) => api(`/deed-consents/${c.id}/`, { method: 'DELETE' }),
@@ -82,7 +76,6 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       status: deed.status_sender,
       date: deed.date_sender,
       message: deed.message_sender,
-      canAdd: !!full?.sender_can_add_consent,
     },
   ]
   if (deed.receiver) {
@@ -93,7 +86,6 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       status: deed.status_receiver,
       date: deed.date_receiver,
       message: deed.message_receiver,
-      canAdd: !!full?.receiver_can_add_consent,
     })
   }
 
@@ -109,24 +101,6 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
     },
     { key: 'msg', label: t('Izoh'), render: (r) => note(r.message) },
   ]
-  if (manage) {
-    signerColumns.push({
-      key: 'can',
-      label: t('Amallar'),
-      width: 80,
-      align: 'right',
-      render: (r) => (
-        <Switch
-          aria-label={t("Yoqilsa, imzolovchi ham kelishuvchi qo'sha oladi")}
-          title={t("Yoqilsa, imzolovchi ham kelishuvchi qo'sha oladi")}
-          checked={r.canAdd}
-          disabled={toggle.isPending}
-          onChange={(checked) => toggle.mutate({ role: r.key, enabled: checked })}
-        />
-      ),
-    })
-  }
-
   const consentColumns: DataTableColumn<DeedConsent>[] = [
     { key: 'n', label: t('T/R'), width: 56, render: (r) => deed.consents.indexOf(r) + 1 },
     { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => r.employee_organization || '' },
@@ -163,7 +137,14 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
   return (
     <div className="msg-status">
       <section>
-        <h3 className="type-label-md msg-section-title">{t("Jo'natuvchi")}</h3>
+        <div className="msg-section-head">
+          <h3 className="type-label-md msg-section-title">{t("Jo'natuvchi")}</h3>
+          {canAdd && (
+            <Button size="md" icon="ri-user-add-line" onClick={() => setAdding(true)}>
+              {t("Kelishuvchi qo'shish")}
+            </Button>
+          )}
+        </div>
         <div className="msg-sender">
           <Person p={sender} />
           <div className="msg-kv">
@@ -194,9 +175,10 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
           ) : (
             <p className="type-para-sm msg-muted">{t("Kelishuvchilar yo'q.")}</p>
           )}
-          {canAdd && <AddConsents deedId={deed.id} />}
         </section>
       )}
+
+      {adding && <AddConsentsModal deedId={deed.id} onClose={() => setAdding(false)} />}
 
       {removing && (
         <ConfirmDialog
@@ -220,8 +202,8 @@ interface Candidate {
   rank_name: string | null
 }
 
-/** "Kelishuvchi qo'shish" (deedconsent_add) — nomzodlar: /api/v1/deeds/{id}/consent-candidates/ */
-function AddConsents({ deedId }: { deedId: number }) {
+/** "Kelishuvchi qo'shish" oynasi (deedconsent_add) — nomzodlar: /api/v1/deeds/{id}/consent-candidates/ */
+function AddConsentsModal({ deedId, onClose }: { deedId: number; onClose: () => void }) {
   const [ids, setIds] = useState<number[]>([])
   const t = useT()
   const toast = useToast()
@@ -236,8 +218,8 @@ function AddConsents({ deedId }: { deedId: number }) {
     mutationFn: () => api(`/deeds/${deedId}/consents/`, { method: 'POST', body: JSON.stringify({ employees: ids }) }),
     onSuccess: () => {
       toast(t("Kelishuvchi qo'shildi: {n} ta", { n: ids.length }))
-      setIds([])
       refresh()
+      onClose()
     },
     onError: (e) => toast(e.message, 'error'),
   })
@@ -248,13 +230,26 @@ function AddConsents({ deedId }: { deedId: number }) {
   }))
 
   return (
-    <div className="msg-add">
-      <div className="msg-add-field">
-        <MultiPicker label={t("Kelishuvchi qo'shish")} placeholder={t('Xodimni qidiring...')} options={options} value={ids} onChange={setIds} />
+    <Modal
+      open
+      onClose={onClose}
+      icon="ri-user-add-line"
+      title="Kelishuvchi qo'shish"
+      width={640}
+      footer={
+        <>
+          <Button variant="stroke" size="lg" onClick={onClose}>
+            {t('Yopish')}
+          </Button>
+          <Button size="lg" icon="ri-add-line" disabled={!ids.length} loading={add.isPending} onClick={() => add.mutate()}>
+            {t("Qo'shish")}
+          </Button>
+        </>
+      }
+    >
+      <div className="msg-add-body">
+        <MultiPicker label={t('Kelishuvchilar')} placeholder={t('Xodimni qidiring...')} options={options} value={ids} onChange={setIds} />
       </div>
-      <Button size="lg" icon="ri-add-line" disabled={!ids.length} loading={add.isPending} onClick={() => add.mutate()}>
-        {t("Qo'shish")}
-      </Button>
-    </div>
+    </Modal>
   )
 }

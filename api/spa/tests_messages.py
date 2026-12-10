@@ -4,6 +4,7 @@ import tempfile
 
 import pymupdf
 from django.contrib import messages as dj_messages
+from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
@@ -175,6 +176,70 @@ class MessagesSpaTests(TestCase):
         self.assertIn(self.signer.id, [e["id"] for e in r.data["sender"]])
         self.assertEqual(r.data["selected_agreements"], [self.agreer.id])
         self.assertEqual(self.api(self.signer_user).get(f"{BASE}/deeds/{self.deed.id}/edit-options/").status_code, 403)
+
+    # ---------- kelishuvchi qo'shish ----------
+
+    def test_signer_and_consenter_can_add_consents_until_signed(self):
+        # yaratuvchi, imzolovchi va kelishuvchi — hujjat imzolanmaguncha qo'sha oladi; begona — yo'q
+        for user in (self.creator_user, self.signer_user, self.agree_user):
+            row = self.api(user).get(f"{BASE}/deeds/{self.deed.id}/").data
+            self.assertTrue(row["can_add_consents"], user)
+            r = self.api(user).get(f"/api/v1/deeds/{self.deed.id}/consent-candidates/")
+            self.assertEqual(r.status_code, 200, user)
+        # imzolangan hujjatda hech kim qo'sha olmaydi
+        row = self.api(self.signer_user).get(f"{BASE}/deeds/{self.done.id}/").data
+        self.assertFalse(row["can_add_consents"])
+        r = self.api(self.signer_user).post(
+            f"/api/v1/deeds/{self.done.id}/consents/", {"employees": [self.other.id]}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_consent_candidates_scope(self):
+        # hamma uchun bir xil: IVS (worker) xodimlari hammasi + o'z tashkilotining o'z hududidagilar
+        region = self.creator.region
+        other_region = make_region()
+        third_org = make_org("client")
+        _, c_same = make_employee(self.client_org, region, last="MijozShuHudud")
+        _, c_other = make_employee(self.client_org, other_region, last="MijozBoshqaHudud")
+        _, t3 = make_employee(third_org, region, last="Aloqasiz")
+        _, w_same = make_employee(self.worker_org, region, last="IVSShuHudud")
+        _, w_other = make_employee(self.worker_org, other_region, last="IVSBoshqaHudud")
+        url = f"/api/v1/deeds/{self.deed.id}/consent-candidates/"
+
+        def ids(user):
+            return {e["id"] for e in self.api(user).get(url, {"page_size": 100}).data["results"]}
+
+        for user in (self.creator_user, self.signer_user, self.agree_user):
+            ok = ids(user)
+            self.assertIn(w_same.id, ok, user)
+            self.assertIn(w_other.id, ok, user)                # IVS: hududdan qat'i nazar
+            self.assertNotIn(t3.id, ok, user)                  # boshqa mijoz tashkiloti chiqmaydi
+        for user in (self.creator_user, self.signer_user):     # mijoz tashkiloti: faqat o'z hududi
+            self.assertIn(c_same.id, ids(user))
+            self.assertNotIn(c_other.id, ids(user))
+        r = self.api(self.signer_user).post(f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [c_other.id, t3.id]}, format="json")
+        self.assertEqual(r.status_code, 400)
+        r = self.api(self.signer_user).post(f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [w_other.id]}, format="json")
+        self.assertEqual(r.status_code, 201)
+
+    def test_consent_candidates_use_deed_organization(self):
+        # imzolovchi IVS xodimi bo'lsa ham: hujjatning (mijoz) tashkiloti va hududi xodimlari chiqadi
+        region = self.creator.region
+        _, c_same = make_employee(self.client_org, region, last="MijozShuHudud")
+        _, c_other = make_employee(self.client_org, make_region(), last="MijozBoshqaHudud")
+        w_user, w = make_employee(self.worker_org, region, last="IVSImzolovchi")
+        deed = Deed(user=self.creator, sender=w, organization=self.client_org, user_region=region, status="act")
+        deed.file.save("t3.pdf", ContentFile(pdf_bytes()), save=False)
+        deed.save()
+        r = self.api(w_user).get(f"/api/v1/deeds/{deed.id}/consent-candidates/", {"page_size": 100})
+        ids = {e["id"] for e in r.data["results"]}
+        self.assertIn(c_same.id, ids)
+        self.assertNotIn(c_other.id, ids)
+
+    def test_signer_adds_consent(self):
+        r = self.api(self.signer_user).post(
+            f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [self.other.id]}, format="json")
+        self.assertIn(r.status_code, (200, 201))
+        self.assertTrue(DeedConsent.objects.filter(deed=self.deed, employee=self.other).exists())
 
     # ---------- o'chirish ----------
 

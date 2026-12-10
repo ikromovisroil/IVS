@@ -32,7 +32,7 @@ from main.push_views import (
     send_push_notification,
 )
 from main.order_views import _assignee_candidates, _restore_given_materials
-from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _deed_consent_org_ids
+from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _deed_consent_scope
 from rest_framework import mixins
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
@@ -2804,7 +2804,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
 
         qs = (
             Employee.objects
-            .filter(organization_id__in=_deed_consent_org_ids(deed, employee), user__is_active=True)
+            .filter(_deed_consent_scope(deed, employee), user__is_active=True)
             .exclude(id__in=self._taken_ids(deed))
             .select_related('rank', 'organization')
         )
@@ -2836,8 +2836,8 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
             taken = self._taken_ids(deed)
             valid_ids = [
                 i for i in Employee.objects.filter(
-                    id__in=serializer.validated_data['employees'],
-                    organization_id__in=_deed_consent_org_ids(deed, employee), user__is_active=True,
+                    _deed_consent_scope(deed, employee),
+                    id__in=serializer.validated_data['employees'], user__is_active=True,
                 ).values_list('id', flat=True)
                 if i not in taken
             ]
