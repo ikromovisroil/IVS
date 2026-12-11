@@ -4,10 +4,12 @@ from django.forms.models import model_to_dict
 from django.test import RequestFactory, TestCase
 
 from main.admin import OrderAdmin
-from main.models import Deed, Employee, Material, MaterialMovement, Order, OrderMaterial
+from main.models import (Deed, Department, Employee, Goal, Material, MaterialMovement, Order, OrderMaterial,
+                         Organization, Region)
 from main.testing import make_employee, make_goal, make_org, make_region
 
 ADMIN_ORDERS = "/ivc_service_admin_panel/main/order/"
+ADMIN_ORGS = "/ivc_service_admin_panel/main/organization/"
 
 
 class OrderAdminTests(TestCase):
@@ -125,6 +127,26 @@ class AdminDeletePermissionTests(TestCase):
 
     def test_material_movement_can_be_deleted_by_superuser(self):
         self.assertTrue(self._can_delete(MaterialMovement))
+
+    def test_reference_data_delete_only_superuser(self):
+        staff, _ = make_employee(make_org("worker"), make_region())
+        staff.is_staff = True
+        staff.save()
+        request = RequestFactory().get("/")
+        request.user = staff
+        for model in (Organization, Region, Department, Goal):
+            self.assertTrue(self._can_delete(model), model)
+            self.assertFalse(admin.site._registry[model].has_delete_permission(request), model)
+
+    def test_linked_organization_is_deleted_and_employee_kept(self):
+        org = make_org("client")
+        _, emp = make_employee(org, make_region())
+        self.client.force_login(self.su)
+        response = self.client.post(f"{ADMIN_ORGS}{org.pk}/delete/", {"post": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Organization.objects.filter(pk=org.pk).exists())
+        emp.refresh_from_db()
+        self.assertIsNone(emp.organization_id)
 
     def test_material_movement_delete_needs_permission_for_ordinary_staff(self):
         staff, _ = make_employee(make_org("worker"), make_region())

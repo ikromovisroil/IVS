@@ -36,12 +36,13 @@ class DeedFilesInline(admin.TabularInline):
 
 class NoDeleteAdminMixin:
     """
-    Tarixiy ma'lumot (tashkilot, hudud...) admin panelda O'CHIRILMAYDI (ariza va material harakati bundan mustasno):
-    o'chirish hisobotlarni buzadi. Xodim uchun "Faolsizlantirish" ishlatiladi.
+    Tarixiy ma'lumot (tashkilot, hudud, bo'lim, maqsad) admin panelda faqat SUPERADMIN o'chiradi.
+    Bog'lanishlar SET_NULL: o'chirilsa arizalar, xodimlar... o'chmaydi, lekin tashkiloti/hududi bo'sh qoladi.
+    Maqsad (Goal) PROTECT: arizasi bor maqsadni Django o'zi o'chirtirmaydi.
     """
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        return request.user.is_superuser
 
 
 # =========================
