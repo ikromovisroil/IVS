@@ -110,14 +110,31 @@ def _deed_consents_open(deed):
 
 
 def _deed_consent_scope(deed, employee):
-    """Kelishuvchi sifatida tanlash mumkin bo'lgan xodimlar (Q) — hamma uchun bir xil:
-    IVS (xizmat ko'rsatuvchi tashkilot) xodimlarining hammasi + hujjatning o'z tashkiloti (Deed.organization)
-    xodimlari — hujjat yaratilgan hududdagilar (Deed.user_region). Ular bo'sh bo'lsa — yaratuvchining tashkiloti/hududi."""
+    """Kelishuvchi sifatida tanlash mumkin bo'lgan xodimlar (Q) — kim qidirishidan qat'i nazar bir xil.
+    Hujjatda qatnashuvchi tashkilotlar: hujjat tashkiloti (yaratuvchi), imzolovchi, qabul qiluvchi va kelishuvchilar.
+    - IVS (xizmat ko'rsatuvchi) qatnashsa — IVS ning barcha xodimlari;
+    - mijoz tashkilot(lar)i qatnashsa — ularning xodimlari, hujjat hududi (Deed.user_region) bo'yicha."""
     from django.db.models import Q
+    from .models import Organization
     creator = deed.user
-    org_id = deed.organization_id or (creator.organization_id if creator else None)
+    org_ids = {deed.organization_id or (creator.organization_id if creator else None)}
+    for emp in (deed.sender, deed.receiver):
+        if emp is not None:
+            org_ids.add(emp.organization_id)
+    org_ids.update(
+        deed.deedconsent_set.exclude(employee__isnull=True).values_list("employee__organization_id", flat=True)
+    )
+    org_ids.discard(None)
+    types = dict(Organization.objects.filter(id__in=org_ids).values_list("id", "type"))
+    client_ids = [i for i, t in types.items() if t != "worker"]
     region_id = deed.user_region_id or (creator.region_id if creator else None)
-    return Q(organization__type="worker") | Q(organization_id=org_id, region_id=region_id)
+
+    q = Q(pk__in=[])
+    if any(t == "worker" for t in types.values()):
+        q |= Q(organization__type="worker")
+    if client_ids:
+        q |= Q(organization_id__in=client_ids, region_id=region_id)
+    return q
 
 
 def _can_add_consents(deed, employee):

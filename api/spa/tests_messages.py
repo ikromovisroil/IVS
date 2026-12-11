@@ -235,6 +235,27 @@ class MessagesSpaTests(TestCase):
         self.assertIn(c_same.id, ids)
         self.assertNotIn(c_other.id, ids)
 
+    def test_consent_candidates_only_participating_orgs(self):
+        # IVS qatnashmasa — IVS xodimlari chiqmaydi; imzolovchi boshqa mijoz tashkilotidan bo'lsa — uning xodimlari (hudud bo'yicha) chiqadi
+        region = self.creator.region
+        third_org = make_org("client")
+        fourth_org = make_org("client")
+        s3_user, s3 = make_employee(third_org, region, last="UchinchiImzolovchi")
+        _, t_same = make_employee(third_org, region, last="UchinchiShuHudud")
+        _, t_other = make_employee(third_org, make_region(), last="UchinchiBoshqaHudud")
+        _, f4 = make_employee(fourth_org, region, last="Aloqasiz")
+        _, ivs = make_employee(self.worker_org, region, last="IVSXodim")
+        deed = Deed(user=self.creator, sender=s3, organization=self.client_org, user_region=region, status="act")
+        deed.file.save("t4.pdf", ContentFile(pdf_bytes()), save=False)
+        deed.save()
+        for user in (self.creator_user, s3_user):
+            r = self.api(user).get(f"/api/v1/deeds/{deed.id}/consent-candidates/", {"page_size": 100})
+            ids = {e["id"] for e in r.data["results"]}
+            self.assertIn(t_same.id, ids, user)
+            self.assertNotIn(t_other.id, ids, user)
+            self.assertNotIn(f4.id, ids, user)
+            self.assertNotIn(ivs.id, ids, user)
+
     def test_signer_adds_consent(self):
         r = self.api(self.signer_user).post(
             f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [self.other.id]}, format="json")

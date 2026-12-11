@@ -212,7 +212,16 @@ function AddConsentsModal({ deedId, onClose }: { deedId: number; onClose: () => 
 
   const candidates = useQuery({
     queryKey: ['messages', 'candidates', deedId],
-    queryFn: () => api<ApiPage<Candidate>>(`/deeds/${deedId}/consent-candidates/`, { query: { page_size: 100 } }),
+    // Server sahifasi 100 tadan oshmaydi — hammasi yig'iladi, shunda qidiruvda hamma xodim topiladi
+    queryFn: async () => {
+      const all: Candidate[] = []
+      for (let page = 1; page <= 50; page++) {
+        const r = await api<ApiPage<Candidate>>(`/deeds/${deedId}/consent-candidates/`, { query: { page_size: 100, page } })
+        all.push(...r.results)
+        if (!r.next) break
+      }
+      return all
+    },
   })
 
   const add = useMutation({
@@ -225,7 +234,7 @@ function AddConsentsModal({ deedId, onClose }: { deedId: number; onClose: () => 
     onError: (e) => toast(e.message, 'error'),
   })
 
-  const options = (candidates.data?.results ?? []).map((c) => ({
+  const options = (candidates.data ?? []).map((c) => ({
     value: c.id,
     label: c.rank_name ? `${c.full_name} — ${clip(c.rank_name)}` : c.full_name,
   }))
