@@ -31,23 +31,6 @@ export function useUrlFilters<K extends string>(keys: readonly K[]) {
     [setParams],
   )
 
-  /** Bir nechta filtrni BIR yangilanishda o'rnatadi (ketma-ket setFilter chaqiruvlari bir tickda birlashmaydi). */
-  const setFilters = useCallback(
-    (patch: Partial<Record<K, string | number | null | undefined>>) =>
-      setParams(
-        (p) => {
-          for (const [key, value] of Object.entries(patch) as [string, string | number | null | undefined][]) {
-            if (value == null || value === '') p.delete(key)
-            else p.set(key, String(value))
-          }
-          p.delete('page')
-          return p
-        },
-        { replace: true },
-      ),
-    [setParams],
-  )
-
   const setPage = useCallback(
     (n: number) =>
       setParams(
@@ -61,5 +44,5 @@ export function useUrlFilters<K extends string>(keys: readonly K[]) {
     [setParams],
   )
 
-  return { filters, page, hasFilters, setFilter, setFilters, setPage }
+  return { filters, page, hasFilters, setFilter, setPage }
 }

@@ -233,12 +233,6 @@ const ru: Record<string, string> = {
   'Xodimlarga rol berish': 'Назначение ролей сотрудникам',
   "Hisobotlarni ko'rish": 'Просмотр отчётов',
   "E'tiborsiz qoldirish#ruxsat": 'Отмена',
-  'Tuzilma': 'Структура',
-  'Daraja': 'Уровень',
-  "Ichkarisini ko'rsatish": 'Показать вложенные',
-  "Xodimlarni shu bo'linma bo'yicha ko'rsatish": 'Показать сотрудников этого подразделения',
-  "Tuzilmani ko'rish uchun yuqorida tashkilotni tanlang.": 'Чтобы увидеть структуру, выберите организацию выше.',
-  'Tuzilma topilmadi.': 'Структура не найдена.',
 }
 
 export default ru
