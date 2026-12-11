@@ -23,8 +23,22 @@ class Organization(models.Model):
         ("client", "Mijoz tashkilot"),
     ], default="client", db_index=True)
 
+    linked = models.ManyToManyField(
+        "self", blank=True, symmetrical=True, verbose_name="Bog'langan tashkilotlar",
+        help_text="Aslida bitta tashkilot bo'lsa: akt, svod, reestr va hujjat formalarida ikkalasining xodimlari birga chiqadi",
+    )
+
     def __str__(self):
         return f"{self.name}"
+
+    @classmethod
+    def group_ids(cls, org_id):
+        """Tashkilot id'si va unga bog'langan tashkilotlar id'lari (o'zi birinchi). Id bo'lmasa — bo'sh ro'yxat."""
+        try:
+            org_id = int(org_id)
+        except (TypeError, ValueError):
+            return []
+        return [org_id, *cls.objects.filter(linked__id=org_id).values_list("id", flat=True)]
 
     class Meta:
         db_table = 'organization'

@@ -255,9 +255,9 @@ class EditOptionsView(APIView):
         org_ids = [x for x in (sender_org, receiver_org, emp.organization_id) if x]
         none = Employee.objects.none()
         return Response({
-            "sender": _options(Employee.objects.filter(organization_id=sender_org) if sender_org else none),
-            "receiver": _options(Employee.objects.filter(organization_id=receiver_org) if receiver_org else none),
-            "agreements": _options(Employee.objects.filter(organization_id__in=org_ids).distinct() if org_ids else none),
+            "sender": _options(Employee.objects.filter(organization_id__in=Organization.group_ids(sender_org)) if sender_org else none),
+            "receiver": _options(Employee.objects.filter(organization_id__in=Organization.group_ids(receiver_org)) if receiver_org else none),
+            "agreements": _options(Employee.objects.filter(organization_id__in=sorted({g for o in org_ids for g in Organization.group_ids(o)})).distinct() if org_ids else none),
             "selected_agreements": list(DeedConsent.objects.filter(deed_id=deed.id).values_list("employee_id", flat=True)),
         })
 

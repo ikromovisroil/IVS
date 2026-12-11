@@ -256,6 +256,29 @@ class MessagesSpaTests(TestCase):
             self.assertNotIn(f4.id, ids, user)
             self.assertNotIn(ivs.id, ids, user)
 
+    def test_linked_organizations_share_employees(self):
+        # Aslida bitta tashkilot (bog'langan): biri tanlansa — ikkalasining xodimlari chiqadi; bog'lanmagani chiqmaydi
+        region = self.creator.region
+        twin = make_org("client")
+        stranger = make_org("client")
+        self.client_org.linked.add(twin)
+        _, t_emp = make_employee(twin, region, last="Egizak")
+        _, s_emp = make_employee(stranger, region, last="Aloqasiz")
+        for org in (self.client_org, twin):
+            r = self.api(self.creator_user).get(f"{BASE}/employees/", {"organization": org.id})
+            ids = {e["id"] for e in r.json()["results"]}
+            self.assertEqual({self.signer.id, self.creator.id, t_emp.id} <= ids, True, org)
+            self.assertNotIn(s_emp.id, ids, org)
+        # kelishuvchi nomzodlari: hujjat tashkiloti bilan bog'langan tashkilot xodimlari ham chiqadi
+        r = self.api(self.creator_user).get(f"/api/v1/deeds/{self.deed.id}/consent-candidates/", {"page_size": 100})
+        ids = {e["id"] for e in r.data["results"]}
+        self.assertIn(t_emp.id, ids)
+        self.assertNotIn(s_emp.id, ids)
+        # bog'lanish olib tashlansa — avvalgi holat
+        self.client_org.linked.clear()
+        r = self.api(self.creator_user).get(f"{BASE}/employees/", {"organization": self.client_org.id})
+        self.assertNotIn(t_emp.id, {e["id"] for e in r.json()["results"]})
+
     def test_signer_adds_consent(self):
         r = self.api(self.signer_user).post(
             f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [self.other.id]}, format="json")

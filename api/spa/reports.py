@@ -22,7 +22,7 @@ from rest_framework.views import APIView
 from api.deed_scope import allowed_organizations, allowed_regions, sees_all_organizations, sees_all_regions
 from api.spa.people import _MemoryMessages
 from main import ajax_views, views as main_views
-from main.models import Department, Employee
+from main.models import Department, Employee, Organization
 
 KINDS = ("document", "svod", "reestr", "akt", "service")
 
@@ -178,7 +178,7 @@ class ReportFormView(APIView):
         elif kind == "reestr":
             data["organizations"] = _orgs(orgs)
             data["regions"] = _regions(user)
-            own = _emps(Employee.objects.filter(organization_id=emp.organization_id))
+            own = _emps(Employee.objects.filter(organization_id__in=Organization.group_ids(emp.organization_id)))
             data["senders"] = own
             data["agreements"] = own
         elif kind == "akt":

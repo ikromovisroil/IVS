@@ -122,6 +122,36 @@ class ReportsApiTests(TestCase):
             self.assertEqual(self.client.get(f"{URL}{kind}/form/").status_code, 403, kind)
         self.assertEqual(self.client.get(f"{URL}nope/form/").status_code, 404)
 
+    def test_linked_organizations_share_departments_and_signers(self):
+        """Aslida bitta tashkilot (Organization.linked): biri tanlansa — ikkalasining bo'limlari va xodimlari chiqadi."""
+        twin = Organization.objects.create(name="Mijoz (jamg'armasi)", type="client")
+        stranger = Organization.objects.create(name="Begona", type="client")
+        dep_a = Department.objects.create(name="A bo'lim", organization=self.client_org, region=self.region)
+        dep_t = Department.objects.create(name="T bo'lim", organization=twin, region=self.region)
+        dep_s = Department.objects.create(name="S bo'lim", organization=stranger, region=self.region)
+        twin_emp = make_emp(twin, self.region, last="Egizak")
+        stranger_emp = make_emp(stranger, self.region, last="Aloqasiz")
+        self.login(self.worker)
+
+        def check(org):
+            deps = {d["id"] for d in self.client.get(f"{URL}data/departments/", {"organization": org.id}).json()["results"]}
+            sig = {e["id"] for e in self.client.get(f"{URL}data/signatories/", {"organization": org.id}).json()}
+            return deps, sig
+
+        deps, sig = check(self.client_org)
+        self.assertEqual({dep_a.id} & deps, {dep_a.id})
+        self.assertNotIn(dep_t.id, deps)
+        self.assertNotIn(twin_emp.id, sig)
+
+        self.client_org.linked.add(twin)
+        for org in (self.client_org, twin):
+            deps, sig = check(org)
+            self.assertTrue({dep_a.id, dep_t.id} <= deps, org)
+            self.assertNotIn(dep_s.id, deps)
+            self.assertIn(twin_emp.id, sig)
+            self.assertIn(self.client_user.id, sig)
+            self.assertNotIn(stranger_emp.id, sig)
+
     def test_svod_form_lists(self):
         self.login(self.worker)
         data = self.client.get(f"{URL}svod/form/").json()

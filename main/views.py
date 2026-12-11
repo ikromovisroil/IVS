@@ -125,6 +125,8 @@ def _deed_consent_scope(deed, employee):
         deed.deedconsent_set.exclude(employee__isnull=True).values_list("employee__organization_id", flat=True)
     )
     org_ids.discard(None)
+    for oid in list(org_ids):                       # bog'langan (aslida bitta) tashkilotlar ham qatnashuvchi
+        org_ids.update(Organization.group_ids(oid))
     types = dict(Organization.objects.filter(id__in=org_ids).values_list("id", "type"))
     client_ids = [i for i, t in types.items() if t != "worker"]
     region_id = deed.user_region_id or (creator.region_id if creator else None)
@@ -526,7 +528,8 @@ def akt_post(request):
             messages.error(request, "Hudud aniqlanmadi")
             return redirect("akt_get")
 
-    sender = Employee.objects.filter(id=sender_id, organization_id=org.id).first() if sender_id.isdigit() else None
+    sender = (Employee.objects.filter(id=sender_id, organization_id__in=Organization.group_ids(org.id)).first()
+              if sender_id.isdigit() else None)
     if not sender:
         messages.error(request, "Imzolovchi xodim tanlanmadi yoki bu tashkilotga tegishli emas")
         return redirect("akt_get")
@@ -730,8 +733,9 @@ def reest_post(request):
 
     # reestr_get dagi bilan BIR XIL: employee.organization_id ga
     # tegishli xodimlargina sender bo'la oladi.
+    own_org_ids = Organization.group_ids(employee.organization_id)
     sender = Employee.objects.filter(
-        id=sender_id, organization_id=employee.organization_id
+        id=sender_id, organization_id__in=own_org_ids
     ).first() if sender_id.isdigit() else None
 
     if not sender:
@@ -758,7 +762,7 @@ def reest_post(request):
 
             emps = (
                 Employee.objects.filter(
-                    id__in=raw_ids, organization_id=employee.organization_id
+                    id__in=raw_ids, organization_id__in=own_org_ids
                 ).only("id")
                 if raw_ids else Employee.objects.none()
             )

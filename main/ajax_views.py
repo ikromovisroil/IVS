@@ -108,7 +108,7 @@ def ajax_load_departments(request):
     if not all_regions and (not reg_id or not reg_id.isdigit()):
         reg_id = str(employee.region_id) if employee.region_id else ""
 
-    filters = {"organization_id": org_id}
+    filters = {"organization_id__in": Organization.group_ids(org_id)}
 
     if reg_id and reg_id.isdigit():            # hudud tanlangan bo'lsa, doim shu hudud bo'yicha
         filters["region_id"] = reg_id
@@ -138,7 +138,7 @@ def ajax_dep_signatory(request):
     if dep_id:
         base_filter = Q(department_id=dep_id)
     elif org_id:
-        base_filter = Q(organization_id=org_id, region=employee.region)
+        base_filter = Q(organization_id__in=Organization.group_ids(org_id), region=employee.region)
     else:
         return JsonResponse([], safe=False)
 
@@ -178,7 +178,8 @@ def ajax_dep_negotiator(request):
         # Bug tuzatildi: avval "organization_id=my_dep_id" edi — department
         # ID organization ustunida qidirilardi (ikki ID fazosi mos
         # kelmaydi, deyarli hech qachon to'g'ri natija bermas edi).
-        qs = qs.filter(Q(organization_id=org_id) | Q(organization_id=my_org_id))
+        qs = qs.filter(Q(organization_id__in=Organization.group_ids(org_id))
+                       | Q(organization_id__in=Organization.group_ids(my_org_id)))
     else:
         return JsonResponse([], safe=False)
 
@@ -206,7 +207,7 @@ def ajax_employees_org(request):
 
     qs = Employee.objects.filter(user__is_active=True)
     if org_id:
-        qs = qs.filter(organization_id=org_id)
+        qs = qs.filter(organization_id__in=Organization.group_ids(org_id))
     if reg_id:
         qs = qs.filter(region_id=reg_id)
 
@@ -227,7 +228,8 @@ def ajax_employees_org_user_region(request):
     if not org_id:
         return JsonResponse({"results": []})
 
-    qs = Employee.objects.filter(organization_id=org_id, region=employee.region, user__is_active=True)
+    qs = Employee.objects.filter(organization_id__in=Organization.group_ids(org_id), region=employee.region,
+                                 user__is_active=True)
 
     data = [{"id": e.id, "text": e.full_name} for e in qs]
     return JsonResponse({"results": data})
@@ -242,7 +244,7 @@ def ajax_employees_org_user(request):
     if not org_id:
         return JsonResponse({"results": []})
 
-    qs = Employee.objects.filter(organization_id=org_id, user__is_active=True)
+    qs = Employee.objects.filter(organization_id__in=Organization.group_ids(org_id), user__is_active=True)
 
     data = [{"id": e.id, "text": e.full_name} for e in qs]
     return JsonResponse({"results": data})
@@ -282,8 +284,8 @@ def ajax_agreements_employees(request):
         return JsonResponse([], safe=False)
 
     qs = Employee.objects.filter(
-        Q(organization_id=org_id) |
-        Q(organization_id=my_org_id),
+        Q(organization_id__in=Organization.group_ids(org_id)) |
+        Q(organization_id__in=Organization.group_ids(my_org_id)),
         user__is_active=True,
     ).select_related("rank").order_by(
         "last_name", "first_name", "father_name"

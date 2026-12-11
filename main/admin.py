@@ -53,6 +53,7 @@ class NoDeleteAdminMixin:
 class OrganizationAdmin(NoDeleteAdminMixin, admin.ModelAdmin):
     list_display = ("id", "inn", "name", "contract")
     search_fields = ("inn", "name", "contract")
+    filter_horizontal = ("linked",)
 
 
 @admin.register(Department)
