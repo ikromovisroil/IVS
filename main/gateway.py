@@ -18,6 +18,7 @@ class GatewayClient:
 
     TOKEN_URL = "/api/v1/auth/token"
     CURRENT_CITIZEN_URL = "/api/v1/egov/current-citizen"
+    PIN_KEYS = ("pin", "pinfl")
 
     @classmethod
     def _base_url(cls):
@@ -135,16 +136,19 @@ class GatewayClient:
             "Authorization": f"Bearer {token}",
         }
 
-        payload = {
-            "pinfl": str(pinfl),
-        }
-
-        response = cls._post(url, payload, headers=headers)
-
-        if response.status_code == 401:
-            token = cls.refresh_token()
-            headers["Authorization"] = f"Bearer {token}"
+        # Gateway hujjatida so'rov tanasi {"pin": ...}; eski kalit "pinfl" — 400/422 bo'lsa unga qaytiladi
+        response = None
+        for key in cls.PIN_KEYS:
+            payload = {key: str(pinfl)}
             response = cls._post(url, payload, headers=headers)
+
+            if response.status_code == 401:
+                token = cls.refresh_token()
+                headers["Authorization"] = f"Bearer {token}"
+                response = cls._post(url, payload, headers=headers)
+
+            if response.status_code not in (400, 422):
+                break
 
         if response.status_code != 200:
             raise GatewayError(
