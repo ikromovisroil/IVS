@@ -234,7 +234,8 @@ class AgreementsView(LegacyAjaxView):
 
 def _options(qs):
     return [
-        {"id": e.id, "full_name": e.full_name, "rank_name": e.rank.name if e.rank_id else None}
+        {"id": e.id, "full_name": e.full_name, "rank_name": e.rank.name if e.rank_id else None,
+         "organization_id": e.organization_id, "region_id": e.region_id}
         for e in qs.select_related("rank").order_by("last_name", "first_name", "father_name")
     ]
 
@@ -258,6 +259,9 @@ class EditOptionsView(APIView):
             "receiver": _options(Employee.objects.filter(receiver_q).distinct()),
             "agreements": _options(Employee.objects.filter(agree_q).distinct()),
             "selected_agreements": list(DeedConsent.objects.filter(deed_id=deed.id).values_list("employee_id", flat=True)),
+            # matndagi vakillar jadvali uchun (DocumentReport: tashkilot va yaratuvchi hududi)
+            "organization_id": deed.organization_id,
+            "region_id": deed.user_region_id or (deed.user.region_id if deed.user_id else None),
         })
 
 

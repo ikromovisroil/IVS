@@ -210,6 +210,10 @@ class MessagesSpaTests(TestCase):
         senders = {e["id"] for e in r.data["sender"]}
         receivers = {e["id"] for e in r.data["receiver"]}
         self.assertEqual(senders, {boss.id, local_boss.id})
+        # matndagi vakillar jadvali uchun: hujjat tashkiloti/hududi va xodimlarning tashkiloti/hududi
+        self.assertEqual((r.data["organization_id"], r.data["region_id"]), (self.client_org.id, region.id))
+        row = next(e for e in r.data["sender"] if e["id"] == local_boss.id)
+        self.assertEqual((row["organization_id"], row["region_id"]), (self.worker_org.id, region.id))
         self.assertTrue({self.signer.id, self.other.id, rep.id} <= receivers)
         self.assertFalse({far_client.id, far_worker.id, self.agreer.id} & receivers)
         self.assertIn(gone.id, {e["id"] for e in r.data["agreements"]})

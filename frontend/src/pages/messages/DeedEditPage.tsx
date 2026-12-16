@@ -12,6 +12,7 @@ import { htmlOf, useRichEdit } from '../../components/richText'
 import { SPA, useDeed, useRefresh } from './api'
 import MultiPicker from './MultiPicker'
 import type { Deed, EditOptions, EmployeeOption } from './types'
+import { applySigners } from './deedSigners'
 import './messages.css'
 import { clip } from '../../lib/format'
 
@@ -78,6 +79,33 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
     if (editor.current) editor.current.innerHTML = cleanHtml(deed.body ?? '')
   }, [deed.body])
 
+  // Imzolovchi / tashkilot vakili / kelishuvchi o'zgartirilganda matndagi tegishli joylar yaratishdagidek yangilanadi.
+  // Sahifa ochilganda matnga tegilmaydi (qo'lda kiritilgan tuzatishlar saqlanadi) — faqat foydalanuvchi tanlovni o'zgartirsa
+  const touched = useRef(false)
+  const choose = (patch: Partial<typeof form>) => {
+    touched.current = true
+    setForm((f) => ({ ...f, ...patch }))
+  }
+  const agreementsKey = form.agreements.join(',')
+  useEffect(() => {
+    if (!touched.current || !editor.current) return
+    const find = (xs: EmployeeOption[], id: number | null) => (id == null ? null : xs.find((e) => e.id === id) ?? null)
+    applySigners(editor.current, {
+      status: deed.status,
+      sender: find(options.sender, form.sender),
+      receiver: find(options.receiver, form.receiver),
+      agreements: form.agreements
+        .filter((a) => a !== form.sender && a !== form.receiver)
+        .map((a) => find(options.agreements, a))
+        .filter((e): e is EmployeeOption => !!e),
+      orgId: options.organization_id,
+      regionId: options.region_id,
+      orgName: deed.organization_name ?? '',
+    })
+    // form.agreements agreementsKey orqali kuzatiladi
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.sender, form.receiver, agreementsKey, options, deed.status, deed.organization_name])
+
   const save = useMutation({
     mutationFn: () => {
       const body: Record<string, unknown> = {
@@ -119,7 +147,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
             options={toOptions(options.sender)}
             value={form.sender}
             clearable={false}
-            onChange={(v) => setForm((f) => ({ ...f, sender: v == null ? null : Number(v) }))}
+            onChange={(v) => choose({ sender: v == null ? null : Number(v) })}
             error={!!errors.sender}
             hint={t(errors.sender || "Imzolovchi o'zgarsa, uning javobi qaytadan kutiladi.")}
           />
@@ -129,7 +157,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
               options={toOptions(options.receiver)}
               value={form.receiver}
               clearable={false}
-              onChange={(v) => setForm((f) => ({ ...f, receiver: v == null ? null : Number(v) }))}
+              onChange={(v) => choose({ receiver: v == null ? null : Number(v) })}
               error={!!errors.receiver}
               hint={tr(errors.receiver)}
             />
@@ -140,7 +168,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
               placeholder={t("Kelishuvchini qo'shing...")}
               options={toOptions(options.agreements)}
               value={form.agreements}
-              onChange={(agreements) => setForm((f) => ({ ...f, agreements }))}
+              onChange={(agreements) => choose({ agreements })}
               error={tr(errors.agreements)}
             />
           )}

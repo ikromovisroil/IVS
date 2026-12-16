@@ -96,6 +96,8 @@ export interface EmployeeOption {
   id: number
   full_name: string
   rank_name: string | null
+  organization_id?: number | null
+  region_id?: number | null
 }
 
 export interface EditOptions {
@@ -103,4 +105,7 @@ export interface EditOptions {
   receiver: EmployeeOption[]
   agreements: EmployeeOption[]
   selected_agreements: number[]
+  /** Hujjat tashkiloti va hududi — matndagi vakillar jadvalini qurish uchun (DocumentReport dagidek) */
+  organization_id: number | null
+  region_id: number | null
 }

@@ -8,7 +8,8 @@ import type { ReportForm, ReportsMeta } from './api'
 import DocEditor from './DocEditor'
 import { useDoc } from './doc'
 import type { DocApi } from './doc'
-import { esc, isoDate, quarterOfDate, rankCase, shortenFullName, todayDmy } from './format'
+import { esc, isoDate, quarterOfDate, rankCase, todayDmy } from './format'
+import { documentBlocks } from './signers'
 import { FilterCard, MultiPicker, ReportGrid, ReportShell, SignCard } from './shared'
 import { empOptions, toId } from './options'
 import { DOCUMENT_TEMPLATE } from './templates'
@@ -134,18 +135,16 @@ function DocumentPage({ form, meta, doc }: { form: ReportForm; meta: ReportsMeta
   // ivs_block — ATM vakili + joriy foydalanuvchi hududidagi kelishuvchilar (boshqalari chiqmaydi)
   const myRegion = meta.employee?.region_id ?? null
   useEffect(() => {
-    const row = (rank: string, name: string) =>
-      `<tr><td style="border:1px solid #fff;padding:4px 8px;vertical-align:top;line-height:2;">${esc(rankCase(rank))}</td><td style="border:1px solid #fff;padding:4px 8px;vertical-align:top;line-height:2;">${esc(shortenFullName(name))}</td></tr>`
-    let imv = receiverName ? row(receiverRank, receiverName) : ''
-    let ivs = senderName ? row(senderRank, senderName) : ''
-    agreementObjs.forEach((e) => {
-      if (org && e.organization_id && e.organization_id === org) imv += row(e.rank, e.full_name)
-      else if (myRegion && e.region_id && e.region_id === myRegion) ivs += row(e.rank, e.full_name)
+    const { imv, ivs } = documentBlocks({
+      org,
+      myRegion,
+      sender: { full_name: senderName, rank: senderRank },
+      receiver: { full_name: receiverName, rank: receiverRank },
+      agreements: agreementObjs,
+      imvHeading: `<b>${esc(orgName)} ${esc(depName)} vakili:</b>`,
     })
-    const block = (heading: string, rows: string) =>
-      rows ? `<div>${heading}</div><div><table style="border-collapse:collapse;width:100%;"><colgroup><col style="width:50%;"><col style="width:50%;"></colgroup><tbody>${rows}</tbody></table></div>` : ''
-    doc.setHTML('#imv_block', block(`<b>${esc(orgName)} ${esc(depName)} vakili:</b>`, imv))
-    doc.setHTML('#ivs_block', block('<b>O‘zbekiston Respublikasi Iqtisodiyot va moliya vazirligi huzuridagi ATM vakillari:</b>', ivs))
+    doc.setHTML('#imv_block', imv)
+    doc.setHTML('#ivs_block', ivs)
     // agreementObjs agreementsKey orqali kuzatiladi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, org, orgName, depName, senderName, senderRank, receiverName, receiverRank, agreementsKey, myRegion])
