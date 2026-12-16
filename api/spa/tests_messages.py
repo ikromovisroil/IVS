@@ -177,20 +177,29 @@ class MessagesSpaTests(TestCase):
         self.assertEqual(r.data["selected_agreements"], [self.agreer.id])
         self.assertEqual(self.api(self.signer_user).get(f"{BASE}/deeds/{self.deed.id}/edit-options/").status_code, 403)
 
-    def test_edit_with_deactivated_receiver_and_consenter(self):
-        # Xizmat ko'rsatuvchi va kelishuvchi o'chirilgan (tashkiloti bo'shagan): ro'yxatda IVS xodimlari chiqadi,
-        # o'chirilgan kelishuvchi ro'yxatda qoladi va saqlashda tushib qolmaydi
+    def test_edit_options_document_mirror_creation(self):
+        # Dalolatnoma: imzolovchi — xizmat ko'rsatuvchining vakili (283 / hududdagi 298-bo'lim), ikkinchi imzolovchi —
+        # tashkilot vakili (hujjat tashkiloti, hujjat hududi). O'chirilgan ikkinchi imzolovchi va kelishuvchi ro'yxatda
+        # qoladi, saqlashda kelishuvchi tushib qolmaydi
         from unittest import mock
+        from main.models import Department
         region = self.creator.region
-        receiver_user, receiver = make_employee(self.worker_org, region, last="EskiIjrochi")
-        _, new_receiver = make_employee(self.worker_org, region, last="YangiIjrochi")
+        other_region = make_region()
+        dep283 = Department.objects.create(id=283, name="Rahbariyat", organization=self.worker_org, region=other_region)
+        dep298 = Department.objects.create(id=298, name="Hudud rahbariyati", organization=self.worker_org, region=region)
+        dep298_far = Department.objects.create(name="Boshqa", organization=self.worker_org, region=other_region)
+        _, boss = make_employee(self.worker_org, other_region, department=dep283, last="Rahbar")
+        _, local_boss = make_employee(self.worker_org, region, department=dep298, last="HududRahbari")
+        _, far_worker = make_employee(self.worker_org, other_region, department=dep298_far, last="UzoqIshchi")
+        _, far_client = make_employee(self.client_org, other_region, last="UzoqMijoz")
+        rep_user, rep = make_employee(self.client_org, region, last="EskiVakil")
         gone_user, gone = make_employee(self.worker_org, region, last="Ketgan")
-        deed = Deed(user=self.creator, sender=self.signer, receiver=receiver, organization=self.client_org,
+        deed = Deed(user=self.creator, sender=boss, receiver=rep, organization=self.client_org, user_region=region,
                     status="document", body="<p>matn</p>", user_edit=True)
         deed.file.save("e.pdf", ContentFile(pdf_bytes()), save=False)
         deed.save()
         DeedConsent.objects.create(deed=deed, employee=gone)
-        for u, e in ((receiver_user, receiver), (gone_user, gone)):
+        for u, e in ((rep_user, rep), (gone_user, gone)):
             u.is_active = False
             u.save()
             e.organization = None
@@ -198,41 +207,88 @@ class MessagesSpaTests(TestCase):
 
         r = self.api(self.creator_user).get(f"{BASE}/deeds/{deed.id}/edit-options/")
         self.assertEqual(r.status_code, 200)
+        senders = {e["id"] for e in r.data["sender"]}
         receivers = {e["id"] for e in r.data["receiver"]}
-        self.assertTrue({new_receiver.id, self.agreer.id, receiver.id} <= receivers)
-        self.assertNotIn(gone.id, receivers)                      # faolsiz — faqat hozir tanlangan bo'lsa
+        self.assertEqual(senders, {boss.id, local_boss.id})
+        self.assertTrue({self.signer.id, self.other.id, rep.id} <= receivers)
+        self.assertFalse({far_client.id, far_worker.id, self.agreer.id} & receivers)
         self.assertIn(gone.id, {e["id"] for e in r.data["agreements"]})
 
         with mock.patch("api.views.deed_to_pdf_bytes", return_value=pdf_bytes()), \
                 mock.patch("api.views.add_text_watermark_pdf_bytes", side_effect=lambda b, *a, **k: b):
+            bad = self.api(self.creator_user).patch(
+                f"/api/v1/deeds/{deed.id}/", {"receiver": far_client.id, "body": "<p>x</p>"}, format="json")
+            self.assertEqual(bad.status_code, 400)
             r = self.api(self.creator_user).patch(
                 f"/api/v1/deeds/{deed.id}/",
-                {"sender": self.signer.id, "receiver": new_receiver.id, "body": "<p>yangi</p>",
-                 "agreements": [gone.id, self.agreer.id]}, format="json")
+                {"sender": local_boss.id, "receiver": self.signer.id, "body": "<p>yangi</p>",
+                 "agreements": [gone.id, self.other.id, far_worker.id]}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         deed.refresh_from_db()
-        self.assertEqual(deed.receiver_id, new_receiver.id)
+        self.assertEqual((deed.sender_id, deed.receiver_id), (local_boss.id, self.signer.id))
+        # o'chirilgan (avval tanlangan) kelishuvchi qoladi; ro'yxatda yo'q tashkilot xodimi qo'shilmaydi
         self.assertEqual(set(DeedConsent.objects.filter(deed=deed).values_list("employee_id", flat=True)),
-                         {gone.id, self.agreer.id})
+                         {gone.id, self.other.id})
 
-    def test_edit_options_sender_is_whole_deed_organization(self):
-        # Imzolovchi — hujjat tashkilotining barcha xodimlari (imzolovchi boshqa tashkilotdan bo'lsa ham);
-        # boshqa tashkilot xodimlari chiqmaydi. Kelishuvchilarda mijoz xodimlari — hujjat hududidan
-        region = self.creator.region
-        other_org = make_org("client")
-        _, outsider_signer = make_employee(other_org, region, last="BoshqaTashkilot")
-        _, far = make_employee(self.client_org, make_region(), last="BoshqaViloyat")
-        deed = Deed(user=self.creator, sender=outsider_signer, organization=self.client_org, user_region=region,
-                    status="act", body="<p>matn</p>", user_edit=True)
-        deed.file.save("r.pdf", ContentFile(pdf_bytes()), save=False)
+    def _edit_deed(self, status, sender, **kw):
+        deed = Deed(user=self.creator, sender=sender, organization=kw.pop("organization", self.client_org),
+                    user_region=self.creator.region, status=status, body="<p>matn</p>", user_edit=True, **kw)
+        deed.file.save(f"{status}.pdf", ContentFile(pdf_bytes()), save=False)
         deed.save()
-        _, outsider_mate = make_employee(other_org, region, last="BoshqaHamkasb")
         r = self.api(self.creator_user).get(f"{BASE}/deeds/{deed.id}/edit-options/")
-        senders = {e["id"] for e in r.data["sender"]}
-        self.assertTrue({self.signer.id, self.other.id, self.creator.id, far.id, outsider_signer.id} <= senders)
-        self.assertNotIn(outsider_mate.id, senders)
-        self.assertNotIn(self.agreer.id, senders)
-        self.assertNotIn(far.id, {e["id"] for e in r.data["agreements"]})
+        self.assertEqual(r.status_code, 200)
+        ids = lambda key: {e["id"] for e in r.data[key]}
+        return deed, ids("sender"), ids("receiver"), ids("agreements")
+
+    def test_edit_options_act_like_creation(self):
+        # Akt: imzolovchi — hujjat tashkiloti, hudud bo'yicha; kelishuvchilar tanlanmaydi (faqat borlari)
+        other_org = make_org("client")
+        _, outsider = make_employee(other_org, self.creator.region, last="BoshqaTashkilot")
+        _, far = make_employee(self.client_org, make_region(), last="BoshqaViloyat")
+        _, senders, receivers, agreements = self._edit_deed("act", self.signer)
+        self.assertTrue({self.signer.id, self.other.id, self.creator.id} <= senders)
+        self.assertFalse({outsider.id, far.id, self.agreer.id} & senders)
+        self.assertEqual(receivers, set())
+        self.assertEqual(agreements, set())
+
+    def test_edit_options_svod_reestr_service_like_creation(self):
+        from main.models import Department
+        region = self.creator.region
+        dep283 = Department.objects.create(id=283, name="Rahbariyat", organization=self.worker_org, region=region)
+        _, boss = make_employee(self.worker_org, region, department=dep283, last="Rahbar")
+        _, ivs = make_employee(self.worker_org, region, last="IVS")
+        other_org = make_org("client")
+        _, outsider = make_employee(other_org, region, last="Begona")
+
+        # Svod: imzolovchi — 283-bo'lim; kelishuvchilar — hujjat va yaratuvchi tashkilotlari
+        _, senders, _, agreements = self._edit_deed("svod", boss)
+        self.assertEqual(senders, {boss.id})
+        self.assertTrue({self.signer.id, self.other.id} <= agreements)
+        self.assertFalse({outsider.id, ivs.id} & agreements)
+
+        # Reestr: yaratuvchi tashkiloti (imzolovchi ham, kelishuvchilar ham)
+        _, senders, _, agreements = self._edit_deed("reestr", self.signer, organization=other_org)
+        self.assertTrue({self.signer.id, self.creator.id} <= senders)
+        self.assertNotIn(outsider.id, senders)
+        self.assertEqual(senders, agreements)
+
+        # Sarf material: xizmat ko'rsatuvchi xodimlari
+        _, senders, _, agreements = self._edit_deed("service", ivs)
+        self.assertTrue({ivs.id, boss.id, self.agreer.id} <= senders)
+        self.assertNotIn(self.signer.id, senders)
+        self.assertEqual(senders, agreements)
+
+    def test_edit_act_keeps_auto_consents(self):
+        # Akt tahrirlanganda kelishuvchilar yuborilmasa — avtomatik qo'shilganlari o'zgarmaydi
+        from unittest import mock
+        deed, *_ = self._edit_deed("act", self.signer)
+        DeedConsent.objects.create(deed=deed, employee=self.agreer, status="approved")
+        with mock.patch("api.views.deed_to_pdf_bytes", return_value=pdf_bytes()), \
+                mock.patch("api.views.add_text_watermark_pdf_bytes", side_effect=lambda b, *a, **k: b):
+            r = self.api(self.creator_user).patch(
+                f"/api/v1/deeds/{deed.id}/", {"sender": self.other.id, "body": "<p>yangi</p>"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(DeedConsent.objects.filter(deed=deed, employee=self.agreer).exists())
 
     # ---------- kelishuvchi qo'shish ----------
 

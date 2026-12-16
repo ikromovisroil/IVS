@@ -66,6 +66,8 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
   const { toolbar } = useRichEdit(editor, manual)      // TinyMCE doim ko'rinadi; "Qo'lda tahrirlash" yoqilganda tahrirlanadi
   const [confirming, setConfirming] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const isDocument = deed.status === 'document'
+  const pickAgreements = deed.status !== 'act'
   const [form, setForm] = useState({
     sender: deed.sender,
     receiver: deed.receiver,
@@ -81,8 +83,9 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
       const body: Record<string, unknown> = {
         sender: form.sender,
         body: htmlOf(editor.current),
-        agreements: form.agreements.filter((a) => a !== form.sender && a !== form.receiver),
       }
+      // Aktda kelishuvchilar tanlanmaydi (yaratishdagidek: arizalardan avtomatik) — ular o'zgarmaydi
+      if (pickAgreements) body.agreements = form.agreements.filter((a) => a !== form.sender && a !== form.receiver)
       if (deed.receiver) body.receiver = form.receiver
       return api(`/deeds/${deed.id}/`, { method: 'PATCH', body: JSON.stringify(body) })
     },
@@ -112,7 +115,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
       <Widget icon="ri-user-settings-line" title={t('Imzolovchilar')} className="msg-edit-side">
         <div className="msg-edit-fields">
           <Select
-            label={t('Imzolovchi xodim *')}
+            label={isDocument ? `${t("Xizmat ko'rsatuvchining vakili")} *` : t('Imzolovchi xodim *')}
             options={toOptions(options.sender)}
             value={form.sender}
             clearable={false}
@@ -122,7 +125,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
           />
           {deed.receiver && (
             <Select
-              label={t("Imzolovchi xodim (xizmat ko'rsatuvchi) *")}
+              label={`${t('Tashkilot vakili')} *`}
               options={toOptions(options.receiver)}
               value={form.receiver}
               clearable={false}
@@ -131,14 +134,16 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
               hint={tr(errors.receiver)}
             />
           )}
-          <MultiPicker
-            label={t('Kelishuvchilar')}
-            placeholder={t("Kelishuvchini qo'shing...")}
-            options={toOptions(options.agreements)}
-            value={form.agreements}
-            onChange={(agreements) => setForm((f) => ({ ...f, agreements }))}
-            error={tr(errors.agreements)}
-          />
+          {pickAgreements && (
+            <MultiPicker
+              label={t('Kelishuvchilar')}
+              placeholder={t("Kelishuvchini qo'shing...")}
+              options={toOptions(options.agreements)}
+              value={form.agreements}
+              onChange={(agreements) => setForm((f) => ({ ...f, agreements }))}
+              error={tr(errors.agreements)}
+            />
+          )}
           {errors.detail && (
             <p className="ivs-form-error type-para-sm" role="alert">
               {t(errors.detail)}

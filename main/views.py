@@ -140,12 +140,19 @@ def _deed_consent_scope(deed, employee):
 
 
 def deed_edit_choices(deed, employee):
-    """Hujjatni tahrirlashda tanlash mumkin bo'lgan xodimlar (Q): (imzolovchi, xizmat ko'rsatuvchi, kelishuvchilar).
-    - imzolovchi: hujjat tashkiloti (1-tashkilot) ning barcha xodimlari, bog'langan tashkilotlar bilan;
-    - xizmat ko'rsatuvchi: xizmat ko'rsatuvchi (worker) tashkilot xodimlari;
-    - kelishuvchilar: imzolovchi, yaratuvchi va hujjat tashkilotlari (bog'langanlari bilan; mijoz tashkilot — faqat hujjat
-      hududidan); xizmat ko'rsatuvchi bo'lsa — worker tashkilotlar ham.
-    Faqat faol xodimlar; hozir tanlanganlar (o'chirilgan bo'lsa ham) ro'yxatda qoladi — saqlashda jim tushib qolmaydi."""
+    """Hujjatni tahrirlashda tanlash mumkin bo'lgan xodimlar (Q): (imzolovchi, tashkilot vakili, kelishuvchilar).
+    Ro'yxatlar hujjat YARATILGAN tabdagi bilan bir xil (api/spa/reports.py ReportFormView, main/ajax_views.py):
+    - Dalolatnoma: imzolovchi — xizmat ko'rsatuvchining vakili (283-bo'lim yoki hududdagi 298-bo'lim);
+      tashkilot vakili (receiver) — hujjat tashkiloti xodimlari, hudud bo'yicha (ajax_dep_signatory);
+      kelishuvchilar — hujjat va yaratuvchi tashkilotlari (ajax_dep_negotiator);
+    - Akt: imzolovchi — hujjat tashkiloti xodimlari, hudud bo'yicha; kelishuvchilar tanlanmaydi (arizalardan avtomatik);
+    - Svod: imzolovchi — 283-bo'lim; kelishuvchilar — hujjat va yaratuvchi tashkilotlari (ajax_agreements_employees);
+    - Reestr: imzolovchi va kelishuvchilar — yaratuvchi tashkiloti;
+    - Sarf material: imzolovchi va kelishuvchilar — xizmat ko'rsatuvchi (worker) xodimlari;
+    - boshqasi: imzolovchi tashkiloti; kelishuvchilar — hujjatdagi tashkilotlar.
+    Hudud — hujjat hududi (Deed.user_region) yoki hozirgi imzolovchining hududi (yaratishda boshqa hudud bo'limi tanlangan
+    bo'lishi mumkin). Tashkilotlar bog'langanlari bilan olinadi. Faqat faol xodimlar; hozir tanlanganlar (o'chirilgan
+    bo'lsa ham) ro'yxatda qoladi — saqlashda jim tushib qolmaydi."""
     from django.db.models import Q
     from .models import Organization
 
@@ -157,26 +164,42 @@ def deed_edit_choices(deed, employee):
         return sorted(out)
 
     creator = deed.user
-    region_id = deed.user_region_id or (creator.region_id if creator else None)
-
-    def staff(org_ids):
-        """Mijoz tashkilot — faqat hujjat hududidagi xodimlar; xizmat ko'rsatuvchi (worker) — hammasi."""
-        types = dict(Organization.objects.filter(id__in=org_ids).values_list("id", "type"))
-        workers = [i for i, t in types.items() if t == "worker"]
-        clients = [i for i, t in types.items() if t != "worker"]
-        return Q(organization_id__in=workers) | Q(organization_id__in=clients, region_id=region_id)
-
+    creator_org = creator.organization_id if creator else None
     sender_org = deed.sender.organization_id if deed.sender_id else None
     receiver_org = deed.receiver.organization_id if deed.receiver_id else None
+    base_region = deed.user_region_id or (creator.region_id if creator else None)
+
+    def signatories(person):
+        """ajax_dep_signatory: hujjat tashkiloti xodimlari, hudud bo'yicha (11-tashkilot uchun 8515 ham)."""
+        regions = {r for r in (base_region, person.region_id if person else None) if r}
+        q = Q(organization_id__in=group(deed.organization_id), region_id__in=regions)
+        if deed.organization_id == 11:
+            q |= Q(id=8515)
+        return q
+
+    status = deed.status
+    if status == "document":
+        sender_base = Q(department_id=283) | Q(department_id=298, region_id=base_region)
+        agree_base = Q(organization_id__in=group(deed.organization_id, creator_org))
+    elif status == "act":
+        sender_base = signatories(deed.sender)
+        agree_base = Q(pk__in=[])
+    elif status == "svod":
+        sender_base = Q(department_id=283)
+        agree_base = Q(organization_id__in=group(deed.organization_id, creator_org))
+    elif status == "reestr":
+        sender_base = agree_base = Q(organization_id__in=group(creator_org))
+    elif status == "service":
+        sender_base = agree_base = Q(organization__type="worker")
+    else:
+        sender_base = Q(organization_id__in=group(sender_org or deed.organization_id))
+        agree_base = Q(organization_id__in=group(deed.organization_id, creator_org, sender_org, receiver_org))
+
     active = Q(user__is_active=True)
-    # Imzolovchi — hujjat tashkiloti (1-tashkilot) ning barcha faol xodimlari (bog'langan tashkilotlar bilan)
-    sender_q = (Q(organization_id__in=group(deed.organization_id or sender_org)) & active) | Q(pk__in=[deed.sender_id or 0])
-    receiver_q = (Q(organization__type="worker") & active) | Q(pk__in=[deed.receiver_id or 0])
-    agree_orgs = group(sender_org, receiver_org, employee.organization_id, deed.organization_id)
     current = list(deed.deedconsent_set.exclude(employee__isnull=True).values_list("employee_id", flat=True))
-    agree_q = (staff(agree_orgs) & active) | Q(pk__in=current)
-    if deed.receiver_id:                                    # xizmat ko'rsatuvchi tomoni (u o'chirilgan bo'lsa ham)
-        agree_q |= Q(organization__type="worker") & active
+    sender_q = (sender_base & active) | Q(pk__in=[deed.sender_id or 0])
+    receiver_q = ((signatories(deed.receiver) & active) | Q(pk__in=[deed.receiver_id])) if deed.receiver_id else Q(pk__in=[])
+    agree_q = (agree_base & active) | Q(pk__in=current)
     return sender_q, receiver_q, agree_q
 
 
