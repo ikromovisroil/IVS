@@ -215,6 +215,25 @@ class MessagesSpaTests(TestCase):
         self.assertEqual(set(DeedConsent.objects.filter(deed=deed).values_list("employee_id", flat=True)),
                          {gone.id, self.agreer.id})
 
+    def test_edit_options_sender_is_whole_deed_organization(self):
+        # Imzolovchi — hujjat tashkilotining barcha xodimlari (imzolovchi boshqa tashkilotdan bo'lsa ham);
+        # boshqa tashkilot xodimlari chiqmaydi. Kelishuvchilarda mijoz xodimlari — hujjat hududidan
+        region = self.creator.region
+        other_org = make_org("client")
+        _, outsider_signer = make_employee(other_org, region, last="BoshqaTashkilot")
+        _, far = make_employee(self.client_org, make_region(), last="BoshqaViloyat")
+        deed = Deed(user=self.creator, sender=outsider_signer, organization=self.client_org, user_region=region,
+                    status="act", body="<p>matn</p>", user_edit=True)
+        deed.file.save("r.pdf", ContentFile(pdf_bytes()), save=False)
+        deed.save()
+        _, outsider_mate = make_employee(other_org, region, last="BoshqaHamkasb")
+        r = self.api(self.creator_user).get(f"{BASE}/deeds/{deed.id}/edit-options/")
+        senders = {e["id"] for e in r.data["sender"]}
+        self.assertTrue({self.signer.id, self.other.id, self.creator.id, far.id, outsider_signer.id} <= senders)
+        self.assertNotIn(outsider_mate.id, senders)
+        self.assertNotIn(self.agreer.id, senders)
+        self.assertNotIn(far.id, {e["id"] for e in r.data["agreements"]})
+
     # ---------- kelishuvchi qo'shish ----------
 
     def test_signer_and_consenter_can_add_consents_until_signed(self):
