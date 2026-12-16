@@ -125,6 +125,54 @@ class EmployeeUpdateTests(TestCase):
         self.assertEqual(self._first_name(), "Eski")
 
 
+class EmployeeRegionSaveTests(TestCase):
+    """Tahrirlashda hudud: bo'limning hududi bo'lsa o'sha olinadi (hududi bo'sh xodimga ham), bo'lmasa tanlangani saqlanadi."""
+
+    def setUp(self):
+        self.org = make_org("worker")
+        self.r1, self.r2 = make_region("Toshkent"), make_region("Samarqand")
+        self.admin_user, _ = make_employee(self.org, self.r1, perms=BOSS_PERMS + ["main.all_region"], last="Admin")
+        _, self.target = make_employee(self.org, None, first="Hududsiz", last="Xodim")
+        Employee.objects.filter(pk=self.target.pk).update(region=None)
+
+    def _patch(self, user, **data):
+        return api_for(user).patch(f"{URL}{self.target.id}/", data, format="json")
+
+    def _region(self):
+        return Employee.objects.get(pk=self.target.pk).region_id
+
+    def test_same_department_fills_missing_region(self):
+        dep = make_department(self.org, self.r2)
+        Employee.objects.filter(pk=self.target.pk).update(department=dep, region=None)
+        r = self._patch(self.admin_user, region=self.r2.id, department=dep.id)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._region(), self.r2.id)
+
+    def test_region_without_department_is_saved(self):
+        r = self._patch(self.admin_user, region=self.r2.id, department=None)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._region(), self.r2.id)
+
+    def test_department_without_region_keeps_chosen_region(self):
+        dep = make_department(self.org, None)
+        r = self._patch(self.admin_user, region=self.r1.id, department=dep.id)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._region(), self.r1.id)
+
+    def test_department_region_wins(self):
+        dep = make_department(self.org, self.r2)
+        r = self._patch(self.admin_user, region=self.r1.id, department=dep.id)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._region(), self.r2.id)
+
+    def test_region_limited_user_cannot_pick_other_region(self):
+        boss, _ = make_employee(self.org, self.r1, perms=BOSS_PERMS, last="Cheklangan")
+        Employee.objects.filter(pk=self.target.pk).update(region=self.r1)
+        r = self._patch(boss, region=self.r2.id, department=None)
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(self._region(), self.r1.id)
+
+
 class EmployeeRegionScopeTests(TestCase):
     """Xodimlar ro'yxati: all_region bo'lmasa faqat o'z hududi; all_region bo'lsa tashkilotning hamma hududi."""
 

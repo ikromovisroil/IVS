@@ -210,7 +210,11 @@ class Employee(models.Model):
                     .values_list("department_id", flat=True)
                     .first()
                 )
-            if not self.pk or old_dep_id != self.department_id:
+            # Hudud bo'limdan olinadi: bo'lim o'zgarganda yoki xodimning hududi bo'sh bo'lsa.
+            # Bo'limning hududi yo'q bo'lsa — xodimga tanlangan hudud saqlanib qoladi
+            if self.department.region_id and (
+                not self.pk or old_dep_id != self.department_id or not self.region_id
+            ):
                 self.region = self.department.region
 
         super().save(*args, **kwargs)

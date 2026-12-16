@@ -80,13 +80,28 @@ def _resolve_structure(organization, department, directorate, division):
     return department, directorate, division
 
 
+def _resolve_region(attrs, department, request):
+    """Xodim hududi: bo'limning hududi bo'lsa — o'sha (bo'lim ustun); bo'lmasa formada tanlangan hudud.
+    'all_region' huquqi bo'lmagan foydalanuvchi faqat o'z hududini tanlay oladi."""
+    if department is not None and department.region_id:
+        attrs['region'] = department.region
+        return
+    region = attrs.get('region')
+    user = getattr(request, 'user', None)
+    if region is None or user is None or user.is_superuser or user.has_perm('main.all_region'):
+        return
+    own = getattr(getattr(user, 'employee', None), 'region_id', None)
+    if region.id != own:
+        raise serializers.ValidationError({"region": "Bu hududni tanlash huquqingiz yo'q"})
+
+
 class EmployeeCreateSerializer(serializers.ModelSerializer):
     """Qo'shish — saytdagi employee_create bilan bir xil maydonlar (User view ichida yaratiladi)."""
 
     class Meta:
         model = Employee
         fields = [
-            'pinfl', 'first_name', 'last_name', 'father_name', 'organization',
+            'pinfl', 'first_name', 'last_name', 'father_name', 'organization', 'region',
             'department', 'directorate', 'division', 'rank', 'phone',
         ]
         extra_kwargs = {
@@ -102,10 +117,11 @@ class EmployeeCreateSerializer(serializers.ModelSerializer):
         return value or None
 
     def validate(self, attrs):
-        _resolve_structure(
+        department, _, _ = _resolve_structure(
             attrs.get('organization'), attrs.get('department'),
             attrs.get('directorate'), attrs.get('division'),
         )
+        _resolve_region(attrs, department, self.context.get('request'))
         return attrs
 
     def to_representation(self, instance):
@@ -123,7 +139,7 @@ class EmployeeUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Employee
         fields = [
-            'pinfl', 'first_name', 'last_name', 'father_name', 'organization',
+            'pinfl', 'first_name', 'last_name', 'father_name', 'organization', 'region',
             'department', 'directorate', 'division', 'rank', 'phone', 'technics_action',
         ]
         extra_kwargs = {
@@ -170,7 +186,11 @@ class EmployeeUpdateSerializer(serializers.ModelSerializer):
         if drt is None and 'directorate' in attrs and div and 'division' not in attrs:
             div = attrs['division'] = None
 
-        _resolve_structure(organization, dep, drt, div)
+        department, _, _ = _resolve_structure(organization, dep, drt, div)
+        if 'region' in attrs or department is not None:
+            _resolve_region(attrs, department, self.context.get('request'))
+            if attrs.get('region', inst.region) is None:   # hududni bo'shatib bo'lmaydi
+                attrs.pop('region', None)
         return attrs
 
     def to_representation(self, instance):

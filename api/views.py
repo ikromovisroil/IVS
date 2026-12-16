@@ -312,7 +312,7 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             user.save(update_fields=["is_active"])
 
             emp, _ = Employee.objects.get_or_create(user=user)
-            for field in ('pinfl', 'first_name', 'last_name', 'organization',
+            for field in ('pinfl', 'first_name', 'last_name', 'organization', 'region',
                           'department', 'directorate', 'division', 'rank'):
                 setattr(emp, field, data.get(field))
             emp.father_name = (data.get('father_name') or "").strip() or None

@@ -44,7 +44,7 @@ export default function EmployeeForm({ item, onClose }: Props) {
     last_name: item?.last_name ?? '',
     father_name: item?.father_name ?? '',
     organization: item?.organization ?? null,
-    region: item?.region ?? null, // faqat departamentlarni saralash uchun (xodimning hududi bo'limdan olinadi)
+    region: item?.region ?? null, // departamentlarni saralaydi; bo'limning hududi bo'lmasa xodimga shu hudud saqlanadi
     department: item?.department ?? null,
     directorate: item?.directorate ?? null,
     division: item?.division ?? null,
@@ -72,6 +72,7 @@ export default function EmployeeForm({ item, onClose }: Props) {
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim(),
         father_name: form.father_name.trim(),
+        region: form.region,
         department: form.department,
         directorate: form.directorate,
         division: form.division,
