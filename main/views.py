@@ -139,6 +139,36 @@ def _deed_consent_scope(deed, employee):
     return q
 
 
+def deed_edit_choices(deed, employee):
+    """Hujjatni tahrirlashda tanlash mumkin bo'lgan xodimlar (Q): (imzolovchi, xizmat ko'rsatuvchi, kelishuvchilar).
+    - imzolovchi: imzolovchi tashkiloti (u o'chirilib tashkiloti bo'shagan bo'lsa — hujjat tashkiloti) va bog'langanlari;
+    - xizmat ko'rsatuvchi: xizmat ko'rsatuvchi (worker) tashkilot xodimlari;
+    - kelishuvchilar: imzolovchi, yaratuvchi va hujjat tashkilotlari (bog'langanlari bilan); xizmat ko'rsatuvchi bo'lsa —
+      worker tashkilotlar ham.
+    Faqat faol xodimlar; hozir tanlanganlar (o'chirilgan bo'lsa ham) ro'yxatda qoladi — saqlashda jim tushib qolmaydi."""
+    from django.db.models import Q
+    from .models import Organization
+
+    def group(*org_ids):
+        out = set()
+        for org_id in org_ids:
+            if org_id:
+                out.update(Organization.group_ids(org_id))
+        return sorted(out)
+
+    sender_org = deed.sender.organization_id if deed.sender_id else None
+    receiver_org = deed.receiver.organization_id if deed.receiver_id else None
+    active = Q(user__is_active=True)
+    sender_q = (Q(organization_id__in=group(sender_org or deed.organization_id)) & active) | Q(pk__in=[deed.sender_id or 0])
+    receiver_q = (Q(organization__type="worker") & active) | Q(pk__in=[deed.receiver_id or 0])
+    agree_orgs = group(sender_org, receiver_org, employee.organization_id, deed.organization_id)
+    current = list(deed.deedconsent_set.exclude(employee__isnull=True).values_list("employee_id", flat=True))
+    agree_q = (Q(organization_id__in=agree_orgs) & active) | Q(pk__in=current)
+    if deed.receiver_id:                                    # xizmat ko'rsatuvchi tomoni (u o'chirilgan bo'lsa ham)
+        agree_q |= Q(organization__type="worker") & active
+    return sender_q, receiver_q, agree_q
+
+
 def _can_add_consents(deed, employee):
     """Yaratuvchi, imzolovchilar va kelishuvchilar qo'sha oladi (hujjat imzolanmaguncha: _deed_consents_open alohida tekshiriladi)."""
     if deed.user_id == employee.id or deed.sender_id == employee.id or deed.receiver_id == employee.id:

@@ -250,14 +250,13 @@ class EditOptionsView(APIView):
         deed = get_object_or_404(Deed.objects.select_related("sender", "receiver"), pk=pk)
         if deed.user_id != emp.id:
             raise PermissionDenied("Sizga ruxsat yo'q")
-        sender_org = deed.sender.organization_id if deed.sender_id else None
-        receiver_org = deed.receiver.organization_id if deed.receiver_id else None
-        org_ids = [x for x in (sender_org, receiver_org, emp.organization_id) if x]
-        none = Employee.objects.none()
+        from main.views import deed_edit_choices
+
+        sender_q, receiver_q, agree_q = deed_edit_choices(deed, emp)
         return Response({
-            "sender": _options(Employee.objects.filter(organization_id__in=Organization.group_ids(sender_org)) if sender_org else none),
-            "receiver": _options(Employee.objects.filter(organization_id__in=Organization.group_ids(receiver_org)) if receiver_org else none),
-            "agreements": _options(Employee.objects.filter(organization_id__in=sorted({g for o in org_ids for g in Organization.group_ids(o)})).distinct() if org_ids else none),
+            "sender": _options(Employee.objects.filter(sender_q).distinct()),
+            "receiver": _options(Employee.objects.filter(receiver_q).distinct() if deed.receiver_id else Employee.objects.none()),
+            "agreements": _options(Employee.objects.filter(agree_q).distinct()),
             "selected_agreements": list(DeedConsent.objects.filter(deed_id=deed.id).values_list("employee_id", flat=True)),
         })
 

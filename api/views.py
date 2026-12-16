@@ -2635,25 +2635,24 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        sender_org_id = deed.sender.organization_id if deed.sender_id else None
-        receiver_org_id = deed.receiver.organization_id if deed.receiver_id else None
-        org_ids = [x for x in {sender_org_id, receiver_org_id, employee.organization_id} if x]
+        from main.views import deed_edit_choices
+        sender_q, receiver_q, agree_q = deed_edit_choices(deed, employee)
 
         new_sender = data.get('sender', deed.sender)
-        if 'sender' in data and new_sender.organization_id != sender_org_id:
+        if 'sender' in data and not Employee.objects.filter(sender_q, pk=new_sender.pk).exists():
             raise ValidationError({"sender": "Imzolovchi topilmadi yoki ruxsat etilmagan"})
         new_receiver = deed.receiver
         if 'receiver' in data:
             if not deed.receiver_id:
                 raise ValidationError({"receiver": "Bu hujjatda qabul qiluvchi yo'q"})
             new_receiver = data['receiver']
-            if new_receiver.organization_id != receiver_org_id:
+            if not Employee.objects.filter(receiver_q, pk=new_receiver.pk).exists():
                 raise ValidationError({"receiver": "Qabul qiluvchi topilmadi yoki ruxsat etilmagan"})
 
         agreement_ids = None
         if 'agreements' in data:
             agreement_ids = list(
-                Employee.objects.filter(id__in=data['agreements'], organization_id__in=org_ids)
+                Employee.objects.filter(agree_q, id__in=data['agreements']).distinct()
                 .values_list('id', flat=True)
             )
 

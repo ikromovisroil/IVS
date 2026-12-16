@@ -177,6 +177,44 @@ class MessagesSpaTests(TestCase):
         self.assertEqual(r.data["selected_agreements"], [self.agreer.id])
         self.assertEqual(self.api(self.signer_user).get(f"{BASE}/deeds/{self.deed.id}/edit-options/").status_code, 403)
 
+    def test_edit_with_deactivated_receiver_and_consenter(self):
+        # Xizmat ko'rsatuvchi va kelishuvchi o'chirilgan (tashkiloti bo'shagan): ro'yxatda IVS xodimlari chiqadi,
+        # o'chirilgan kelishuvchi ro'yxatda qoladi va saqlashda tushib qolmaydi
+        from unittest import mock
+        region = self.creator.region
+        receiver_user, receiver = make_employee(self.worker_org, region, last="EskiIjrochi")
+        _, new_receiver = make_employee(self.worker_org, region, last="YangiIjrochi")
+        gone_user, gone = make_employee(self.worker_org, region, last="Ketgan")
+        deed = Deed(user=self.creator, sender=self.signer, receiver=receiver, organization=self.client_org,
+                    status="document", body="<p>matn</p>", user_edit=True)
+        deed.file.save("e.pdf", ContentFile(pdf_bytes()), save=False)
+        deed.save()
+        DeedConsent.objects.create(deed=deed, employee=gone)
+        for u, e in ((receiver_user, receiver), (gone_user, gone)):
+            u.is_active = False
+            u.save()
+            e.organization = None
+            e.save()
+
+        r = self.api(self.creator_user).get(f"{BASE}/deeds/{deed.id}/edit-options/")
+        self.assertEqual(r.status_code, 200)
+        receivers = {e["id"] for e in r.data["receiver"]}
+        self.assertTrue({new_receiver.id, self.agreer.id, receiver.id} <= receivers)
+        self.assertNotIn(gone.id, receivers)                      # faolsiz — faqat hozir tanlangan bo'lsa
+        self.assertIn(gone.id, {e["id"] for e in r.data["agreements"]})
+
+        with mock.patch("api.views.deed_to_pdf_bytes", return_value=pdf_bytes()), \
+                mock.patch("api.views.add_text_watermark_pdf_bytes", side_effect=lambda b, *a, **k: b):
+            r = self.api(self.creator_user).patch(
+                f"/api/v1/deeds/{deed.id}/",
+                {"sender": self.signer.id, "receiver": new_receiver.id, "body": "<p>yangi</p>",
+                 "agreements": [gone.id, self.agreer.id]}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        deed.refresh_from_db()
+        self.assertEqual(deed.receiver_id, new_receiver.id)
+        self.assertEqual(set(DeedConsent.objects.filter(deed=deed).values_list("employee_id", flat=True)),
+                         {gone.id, self.agreer.id})
+
     # ---------- kelishuvchi qo'shish ----------
 
     def test_signer_and_consenter_can_add_consents_until_signed(self):
