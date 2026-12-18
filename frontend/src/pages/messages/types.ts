@@ -23,6 +23,11 @@ export interface DeedConsent {
   status_display: string
   date_creat: string
   date_edit: string
+  /** Kim qo'shgan (null — yaratuvchi hujjatni yaratish/tahrirlashda) */
+  added_by?: number | null
+  added_by_name?: string | null
+  /** Joriy foydalanuvchi olib tashlay oladimi: yaratuvchi — har qanday, boshqalar — o'zi qo'shganini */
+  can_remove?: boolean
 }
 
 export interface DeedAttachment {

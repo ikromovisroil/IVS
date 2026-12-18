@@ -100,7 +100,7 @@ class MessagesDeedViewSet(DeedViewSet):
         qs = _visible_deeds(self.request.user).select_related("organization", *PERSON_RELATED).prefetch_related(
             "orders", "deedfiles_set",
             Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                "employee", "employee__organization", "employee__rank").order_by("id")),
+                "employee", "employee__organization", "employee__rank", "added_by").order_by("id")),
         )
         if self.action == "list":
             box = (self.request.query_params.get("box") or "").strip()
@@ -290,7 +290,7 @@ class StatusView(APIView):
         deed = get_object_or_404(
             Deed.objects.select_related("organization", *PERSON_RELATED).prefetch_related(
                 Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                    "employee", "employee__organization", "employee__rank").order_by("id"))
+                    "employee", "employee__organization", "employee__rank", "added_by").order_by("id"))
             ),
             pk=pk, code=code,
         )

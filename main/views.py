@@ -204,6 +204,14 @@ def deed_edit_choices(deed, employee):
     return sender_q, receiver_q, agree_q
 
 
+def _can_remove_consent(consent, deed, employee):
+    """Kelishuvchini olib tashlash: yaratuvchi — har qanday, boshqalar — faqat o'zi qo'shganini; faqat javob bermagan
+    kelishuvchi va hujjat yopilmagan bo'lsa."""
+    if not employee or consent.status != "viewed" or not _deed_consents_open(deed):
+        return False
+    return deed.user_id == employee.id or consent.added_by_id == employee.id
+
+
 def _can_add_consents(deed, employee):
     """Yaratuvchi, imzolovchilar va kelishuvchilar qo'sha oladi (hujjat imzolanmaguncha: _deed_consents_open alohida tekshiriladi)."""
     if deed.user_id == employee.id or deed.sender_id == employee.id or deed.receiver_id == employee.id:

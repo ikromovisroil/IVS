@@ -32,7 +32,7 @@ from main.push_views import (
     send_push_notification,
 )
 from main.order_views import _assignee_candidates, _restore_given_materials
-from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _deed_consent_scope
+from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _can_remove_consent, _deed_consent_scope
 from main.deed_flow import DeedFlowError, NOT_SENT_MESSAGE, hold_until_sent, send_to_sign as deed_send_to_sign, signer_q
 from rest_framework import mixins
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -2583,7 +2583,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         ).prefetch_related(
             'orders', 'deedfiles_set',
             Prefetch('deedconsent_set', queryset=DeedConsent.objects.select_related(
-                'employee', 'employee__organization', 'employee__rank')),
+                'employee', 'employee__organization', 'employee__rank', 'added_by')),
         )
         role = (self.request.query_params.get('role') or '').strip()
         if role and me:
@@ -2866,7 +2866,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
                     {"detail": "Tanlangan xodimni qo'shib bo'lmaydi (allaqachon bor yoki ruxsat etilmagan)"}
                 )
             DeedConsent.objects.bulk_create(
-                [DeedConsent(deed_id=deed.id, employee_id=i, status="viewed") for i in valid_ids]
+                [DeedConsent(deed_id=deed.id, employee_id=i, status="viewed", added_by_id=employee.id) for i in valid_ids]
             )
 
         return Response(DeedSerializer(
@@ -2918,7 +2918,7 @@ class DeedRegistryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
         qs = Deed.objects.select_related("organization", "sender", "receiver", "user").prefetch_related(
             "orders", "deedfiles_set",
             Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                "employee", "employee__organization", "employee__rank")),
+                "employee", "employee__organization", "employee__rank", "added_by")),
         ).order_by("-id")
         qs = scope_deeds(qs, self.request.user)
         if self.action != "list":
@@ -3006,12 +3006,13 @@ class DeedConsentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixin
     def get_queryset(self):
         return DeedConsent.objects.filter(
             deed_id__in=_visible_deeds(self.request.user).values('id')
-        ).select_related('deed', 'employee', 'employee__organization', 'employee__rank').order_by('-id')
+        ).select_related('deed', 'employee', 'employee__organization', 'employee__rank', 'added_by').order_by('-id')
 
     def perform_destroy(self, instance):
         employee = getattr(self.request.user, "employee", None)
         deed = instance.deed
-        if not employee or deed.user_id != employee.id:
+        # Yaratuvchi — har qanday kelishuvchini, boshqalar — faqat o'zi qo'shganini
+        if not employee or (deed.user_id != employee.id and instance.added_by_id != employee.id):
             raise PermissionDenied("Sizga ruxsat yo'q")
         with transaction.atomic():
             consent = DeedConsent.objects.select_for_update(of=("self",)).get(pk=instance.pk)

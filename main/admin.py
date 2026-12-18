@@ -25,7 +25,7 @@ class OrderMaterialInline(admin.TabularInline):
 class DeedConsentInline(admin.TabularInline):
     model = DeedConsent
     extra = 1
-    autocomplete_fields = ("employee",)     # hamma xodimni har qatorda yuklamaslik uchun
+    autocomplete_fields = ("employee", "added_by")     # hamma xodimni har qatorda yuklamaslik uchun
 
 
 class DeedFilesInline(admin.TabularInline):
@@ -577,7 +577,7 @@ class DeedConsentAdmin(admin.ModelAdmin):
         "deed__code", "message",
         "employee__last_name", "employee__first_name"
     )
-    autocomplete_fields = ("deed", "employee")
+    autocomplete_fields = ("deed", "employee", "added_by")
 
     STATUS_COLORS = {
         "viewed": "#ffc107",  # sariq

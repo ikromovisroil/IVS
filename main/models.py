@@ -939,6 +939,9 @@ class DeedConsent(models.Model):
         ('approved', 'Tasdiqlandi'),
         ('rejected', 'Rad etildi'),
     ], default='viewed', db_index=True)
+    # Kim qo'shgan (holat oynasidagi "Kelishuvchi qo'shish"): o'zi qo'shgan, hali javob bermagan kelishuvchini o'chira oladi.
+    # Bo'sh — hujjat yaratilganda yoki tahrirlanganda yaratuvchi qo'shgan (yaratuvchi esa hammasini o'chira oladi).
+    added_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     date_creat = models.DateTimeField(auto_now_add=True)
     date_edit = models.DateTimeField(auto_now=True)
 

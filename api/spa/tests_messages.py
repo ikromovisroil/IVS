@@ -402,6 +402,33 @@ class MessagesSpaTests(TestCase):
         self.assertIn(r.status_code, (200, 201))
         self.assertTrue(DeedConsent.objects.filter(deed=self.deed, employee=self.other).exists())
 
+    def test_adder_removes_own_consent(self):
+        """Kelishuvchini qo'shgan xodim o'zi qo'shganini olib tashlay oladi; boshqasinikini — yo'q; yaratuvchi — hammasini."""
+        r = self.api(self.signer_user).post(
+            f"/api/v1/deeds/{self.deed.id}/consents/", {"employees": [self.other.id]}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        mine = DeedConsent.objects.get(deed=self.deed, employee=self.other)
+        self.assertEqual(mine.added_by_id, self.signer.id)
+
+        rows = {c["id"]: c for c in self.api(self.signer_user).get(f"{BASE}/deeds/{self.deed.id}/").json()["consents"]}
+        self.assertTrue(rows[mine.id]["can_remove"])
+        self.assertFalse(rows[self.consent.id]["can_remove"])      # yaratuvchi qo'shgan
+        rows = {c["id"]: c for c in self.api(self.creator_user).get(f"{BASE}/deeds/{self.deed.id}/").json()["consents"]}
+        self.assertTrue(rows[mine.id]["can_remove"] and rows[self.consent.id]["can_remove"])
+
+        # boshqa kelishuvchi va imzolovchi o'zi qo'shmaganini o'chira olmaydi
+        self.assertEqual(self.api(self.agree_user).delete(f"/api/v1/deed-consents/{mine.id}/").status_code, 403)
+        self.assertEqual(self.api(self.signer_user).delete(f"/api/v1/deed-consents/{self.consent.id}/").status_code, 403)
+
+        # javob bergan kelishuvchini qo'shgan odam ham o'chira olmaydi
+        DeedConsent.objects.filter(pk=mine.pk).update(status="approved")
+        self.assertEqual(self.api(self.signer_user).delete(f"/api/v1/deed-consents/{mine.id}/").status_code, 400)
+        DeedConsent.objects.filter(pk=mine.pk).update(status="viewed")
+
+        self.assertEqual(self.api(self.signer_user).delete(f"/api/v1/deed-consents/{mine.id}/").status_code, 204)
+        self.assertEqual(self.api(self.creator_user).delete(f"/api/v1/deed-consents/{self.consent.id}/").status_code, 204)
+        self.assertFalse(DeedConsent.objects.filter(deed=self.deed).exists())
+
     # ---------- o'chirish ----------
 
     def test_creator_deletes_unsigned_deed_with_files(self):

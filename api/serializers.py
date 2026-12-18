@@ -688,14 +688,23 @@ class DeedConsentSerializer(serializers.ModelSerializer):
     employee_organization = serializers.CharField(source='employee.organization.name', read_only=True)
     employee_rank = serializers.CharField(source='employee.rank.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    added_by_name = serializers.CharField(source='added_by.full_name', read_only=True, default=None)
+    # Joriy foydalanuvchi shu kelishuvchini olib tashlay oladimi (yaratuvchi yoki o'zi qo'shgan)
+    can_remove = serializers.SerializerMethodField()
 
     class Meta:
         model = DeedConsent
         fields = [
             'id', 'deed', 'employee', 'employee_name', 'employee_organization', 'employee_rank',
-            'message', 'status', 'status_display', 'date_creat', 'date_edit',
+            'message', 'status', 'status_display', 'date_creat', 'date_edit', 'added_by', 'added_by_name', 'can_remove',
         ]
         read_only_fields = fields
+
+    def get_can_remove(self, consent):
+        from main.views import _can_remove_consent
+        request = self.context.get('request')
+        me = getattr(getattr(request, 'user', None), 'employee', None) if request else None
+        return _can_remove_consent(consent, consent.deed, me)
 
 
 class DeedConsentActionSerializer(serializers.Serializer):

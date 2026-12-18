@@ -51,7 +51,8 @@ const note = (s: string | null | undefined) => (s ? <span className="msg-note ms
  */
 export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed | PublicDeed; readOnly?: boolean }) {
   const full = !readOnly && 'can_manage_consents' in deed ? deed : null
-  const manage = !!full?.can_manage_consents
+  // Kelishuvchini olib tashlash: yaratuvchi — har qanday, boshqalar — o'zi qo'shganini (server: can_remove)
+  const canRemoveAny = !!full && deed.consents.some((c) => c.can_remove)
   const canAdd = !!full?.can_add_consents
   const canSend = !!full?.can_send_to_sign
   // Kelishuvchilarga yuborilgan, imzolovchilarga hali yuborilmagan (main/deed_flow.py)
@@ -140,14 +141,14 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
     },
     { key: 'msg', label: t('Izoh'), render: (r) => note(r.message) },
   ]
-  if (manage) {
+  if (canRemoveAny) {
     consentColumns.push({
       key: 'rm',
       label: '',
       width: 56,
       align: 'right',
       render: (r) =>
-        r.status === 'viewed' && (
+        r.can_remove && (
           <Button variant="ghost" size="sm" icon="ri-delete-bin-line" iconOnly aria-label={t('Olib tashlash')} title={t('Olib tashlash')} onClick={() => setRemoving(r)} />
         ),
     })
