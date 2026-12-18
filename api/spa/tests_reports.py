@@ -318,7 +318,7 @@ class ReportsApiTests(TestCase):
         self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/").status_code, 400)
         deed.refresh_from_db()
         self.assertTrue(deed.sent_to_sign)
-        self.assertIsNotNone(deed.date_sent_sign)
+        self.assertIsNotNone(deed.date_sender_sent)
 
         self.login(self.boss)
         self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 1)
@@ -326,17 +326,49 @@ class ReportsApiTests(TestCase):
 
     def test_send_to_sign_notifies_signer(self):
         from main.deed_flow import send_to_sign
-        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sent_to_sign=False)
+        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sender_sent=False)
         with mock.patch("main.push_views.notify_deed_sender") as notify, self.captureOnCommitCallbacks(execute=True):
             send_to_sign(deed.id, self.worker)
         notify.assert_called_once()
 
     def test_signing_blocked_until_sent(self):
         from main.deed_signing import SigningError, approve_as_signer
-        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sent_to_sign=False)
+        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sender_sent=False)
         with self.assertRaises(SigningError) as ctx:
             approve_as_signer(deed.id, self.boss, "sender")
         self.assertEqual(ctx.exception.code, "NOT_SENT")
+
+    def test_send_to_each_signer_separately(self):
+        """Har bir imzolovchiga alohida yuboriladi: birinchisiga yuborilsa ikkinchisi hali ko'rmaydi."""
+        deed = Deed.objects.create(status="document", sender=self.boss, receiver=self.client_user, user=self.worker,
+                                   sender_sent=False, receiver_sent=False)
+        msgs = "/api/v1/spa/messages/"
+        self.login(self.worker)
+        self.assertEqual(self.client.get(f"{msgs}deeds/{deed.id}/").json()["send_roles"], ["sender", "receiver"])
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/", {"role": "boss"}).status_code, 400)
+        with mock.patch("main.push_views.notify_deed_sender") as n_sender, \
+                mock.patch("main.push_views.notify_deed_receiver") as n_receiver, \
+                self.captureOnCommitCallbacks(execute=True):
+            res = self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/", {"role": "receiver"})
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.json()["send_roles"], ["sender"])
+        self.assertFalse(res.json()["sent_to_sign"])
+        n_receiver.assert_called_once()
+        n_sender.assert_not_called()
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/", {"role": "receiver"}).status_code, 400)
+
+        self.login(self.client_user)        # vakilga yuborildi
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 1)
+        self.login(self.boss)               # imzolovchiga hali yo'q
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 0)
+        self.assertEqual(self.client.get(f"/api/v1/deeds/{deed.id}/").status_code, 404)
+
+        self.login(self.worker)
+        res = self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/", {"role": "sender"})
+        self.assertEqual(res.json()["send_roles"], [])
+        self.assertTrue(res.json()["sent_to_sign"])
+        self.login(self.boss)
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 1)
 
     def test_submit_forbidden(self):
         self.login(self.client_user)

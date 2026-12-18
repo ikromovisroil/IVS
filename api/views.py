@@ -33,7 +33,10 @@ from main.push_views import (
 )
 from main.order_views import _assignee_candidates, _restore_given_materials
 from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _can_remove_consent, _deed_consent_scope
-from main.deed_flow import DeedFlowError, NOT_SENT_MESSAGE, hold_until_sent, send_to_sign as deed_send_to_sign, signer_q
+from main.deed_flow import (
+    DeedFlowError, NOT_SENT_MESSAGE, ROLES as DEED_SIGNER_ROLES, hold_until_sent, pending_sign_q,
+    send_to_sign as deed_send_to_sign, signer_q,
+)
 from rest_framework import mixins
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
@@ -2533,9 +2536,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
                 Q(receiver__isnull=False, status_sender__in=done, status_receiver__in=done)
             ).filter(has_pending_consent=False)
         if role == "to_sign":
-            return qs.filter(sent_to_sign=True).filter(
-                Q(sender_id=me.id, status_sender="viewed") | Q(receiver_id=me.id, status_receiver="viewed")
-            )
+            return qs.filter(pending_sign_q(me.id))
         if role == "signed":
             return qs.filter(
                 Q(sender_id=me.id, status_sender__in=done) | Q(receiver_id=me.id, status_receiver__in=done)
@@ -2614,7 +2615,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         deed = Deed.objects.get(pk=deed.pk)
         # Saytdagidek: imzolovchiga va kelishuvchilarga push (xato bo'lsa hujjat yaratilishiga halaqit bermaydi)
         try:
-            if deed.sent_to_sign:
+            if deed.sender_sent:
                 notify_deed_sender(deed)
             watchers = Employee.objects.filter(deedconsent__deed=deed).distinct()
             if watchers:
@@ -2767,11 +2768,15 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
 
     @action(detail=True, methods=['post'], url_path='send-to-sign')
     def send_to_sign(self, request, pk=None):
+        """{"role": "sender" | "receiver"} — shu imzolovchiga; role bo'lmasa — hali yuborilmagan hammasiga."""
         employee = self._employee()
         if not _visible_deeds(request.user).filter(pk=pk).exists():
             raise Http404
+        role = request.data.get("role") or None
+        if role is not None and role not in DEED_SIGNER_ROLES:
+            raise ValidationError({"role": "sender yoki receiver bo'lishi kerak"})
         try:
-            deed_send_to_sign(int(pk), employee)
+            deed_send_to_sign(int(pk), employee, role)
         except DeedFlowError as e:
             raise ValidationError({"detail": str(e)})
         return Response(DeedSerializer(
@@ -2795,7 +2800,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
                 role, current = "sender", deed.status_sender
             else:
                 raise PermissionDenied("Sizga ruxsat yo'q")
-            if not deed.sent_to_sign:
+            if not getattr(deed, f"{role}_sent"):
                 raise ValidationError({"detail": NOT_SENT_MESSAGE})
             if current != "viewed":
                 raise ValidationError({"detail": "Bu dalolatnoma holatida amal bajarib bo'lmaydi"})

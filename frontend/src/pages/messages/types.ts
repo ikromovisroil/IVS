@@ -70,13 +70,21 @@ export interface Deed {
   can_manage_consents: boolean
   can_add_consents: boolean
   can_reject: boolean
-  /** Yaratuvchi kelishuvchilarga yuborilgan hujjatni imzolovchilarga yubora oladimi (main/deed_flow.py) */
+  /** Yaratuvchi hali yuborilmagan imzolovchilardan biriga yubora oladimi (main/deed_flow.py) */
   can_send_to_sign: boolean
+  /** Yaratuvchi hali yubormagan imzolovchilar — holat oynasida shu qatorlarda "Imzolashga yuborish" tugmasi */
+  send_roles: SignerRole[]
   my_consent_id: number | null
-  /** false — hujjat hozircha faqat kelishuvchilarda, imzolovchilarga hali yuborilmagan */
+  /** Barcha imzolovchilarga yuborilganmi */
   sent_to_sign: boolean
-  date_sent_sign: string | null
+  /** false — hujjat hozircha shu imzolovchiga yuborilmagan (faqat kelishuvchilarda) */
+  sender_sent: boolean
+  date_sender_sent: string | null
+  receiver_sent: boolean
+  date_receiver_sent: string | null
 }
+
+export type SignerRole = 'sender' | 'receiver'
 
 /** deed_status (kod bo'yicha) — matnsiz va amal bayroqlarisiz */
 export type PublicDeed = Pick<
@@ -100,7 +108,8 @@ export type PublicDeed = Pick<
   | 'user_info'
   | 'sender_info'
   | 'receiver_info'
-  | 'sent_to_sign'
+  | 'sender_sent'
+  | 'receiver_sent'
 >
 
 export interface EmployeeOption {

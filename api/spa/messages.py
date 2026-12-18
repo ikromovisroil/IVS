@@ -168,7 +168,7 @@ class ApproveStartView(APIView):
             role, current = "sender", deed.status_sender
         else:
             raise PermissionDenied("Sizga ruxsat yo'q")
-        if not deed.sent_to_sign:
+        if not getattr(deed, f"{role}_sent"):
             raise ValidationError({"detail": NOT_SENT_MESSAGE})
         if current != "viewed":
             raise ValidationError({"detail": "Bu dalolatnoma holatida amal bajarib bo'lmaydi"})
@@ -279,7 +279,7 @@ class PublicStatusSerializer(MessagesDeedSerializer):
         fields = [
             "id", "code", "file", "status", "status_display", "organization_name", "date_creat", "message_user",
             "status_sender", "date_sender", "message_sender", "status_receiver", "date_receiver", "message_receiver",
-            "receiver", "consents", "user_info", "sender_info", "receiver_info", "sent_to_sign",
+            "receiver", "consents", "user_info", "sender_info", "receiver_info", "sender_sent", "receiver_sent",
         ]
         read_only_fields = fields
 

@@ -570,12 +570,12 @@ def document_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("document_get")
 
-    if deed.sent_to_sign:
+    if deed.sender_sent:
         notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
+    messages.success(request, "Imzolashga yuborildi" if deed.sender_sent else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -785,12 +785,12 @@ def svod_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("svod_get")
 
-    if deed.sent_to_sign:
+    if deed.sender_sent:
         notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
+    messages.success(request, "Imzolashga yuborildi" if deed.sender_sent else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -866,12 +866,12 @@ def reest_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("reestr_get")
 
-    if deed.sent_to_sign:
+    if deed.sender_sent:
         notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
+    messages.success(request, "Imzolashga yuborildi" if deed.sender_sent else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -961,12 +961,12 @@ def service_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("service_get")
 
-    if deed.sent_to_sign:
+    if deed.sender_sent:
         notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
+    messages.success(request, "Imzolashga yuborildi" if deed.sender_sent else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 

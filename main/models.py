@@ -922,10 +922,12 @@ class Deed(models.Model):
     receiver_can_add_consent = models.BooleanField(default=False)
 
     # EDO kabi: kelishuvchilari bor dalolatnoma/svod/reestr/sarf material avval faqat kelishuvchilarga boradi.
-    # Yaratuvchi "Imzolashga yuborish" ni bosmaguncha imzolovchilar (sender/receiver) hujjatni ko'rmaydi va imzolay
-    # olmaydi (main/deed_flow.py). Eski hujjatlar va kelishuvchisiz hujjatlar — True.
-    sent_to_sign = models.BooleanField(default=True, db_index=True)
-    date_sent_sign = models.DateTimeField(null=True, blank=True)
+    # Yaratuvchi har bir imzolovchiga (sender, receiver) alohida "Imzolashga yuborish" ni bosmaguncha o'sha imzolovchi
+    # hujjatni ko'rmaydi va imzolay olmaydi (main/deed_flow.py). Eski hujjatlar va kelishuvchisiz hujjatlar — True.
+    sender_sent = models.BooleanField(default=True, db_index=True)
+    date_sender_sent = models.DateTimeField(null=True, blank=True)
+    receiver_sent = models.BooleanField(default=True, db_index=True)
+    date_receiver_sent = models.DateTimeField(null=True, blank=True)
 
     user = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='deed_user', null=True, blank=True, db_index=True)
     user_edit = models.BooleanField(default=True)
@@ -1002,6 +1004,11 @@ class Deed(models.Model):
                 self.user_region_id = creator.region_id
 
         super().save(*args, **kwargs)
+
+    @property
+    def sent_to_sign(self):
+        """Barcha imzolovchilarga yuborilganmi."""
+        return self.sender_sent and (not self.receiver_id or self.receiver_sent)
 
     # Hujjat paytidagi tashkilot/lavozim: surat bo'lsa — surat, bo'lmasa (eski, aniqlab bo'lmagan yozuv) — hozirgisi
     def _party_at(self, role, field):

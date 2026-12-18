@@ -138,6 +138,20 @@ def notify_deed_sender(deed):
     )
 
 
+def notify_deed_receiver(deed):
+    """Hujjat tashkilot vakili (receiver)ga imzolashga yuborilganda push."""
+    if not deed.receiver:
+        return
+
+    send_push_notification(
+        deed.receiver,
+        title="Hujjat imzolashga yuborildi",
+        body=f"Hujjat #{deed.id} sizning imzoingizni kutmoqda",
+        url="/contact/user/",
+        tag=f"deed-receiver-{deed.id}",
+    )
+
+
 def notify_deed_watchers(deed, employees):
     """
     Hujjat (Deed) bo'yicha kelishuvchilarga (DeedConsent orqali biriktirilgan

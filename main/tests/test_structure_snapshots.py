@@ -4,6 +4,8 @@ Xodim boshqa tashkilot/bo'lim/lavozimga ko'chganda eski ariza va hujjatlarda O'S
 
     ./venv/Scripts/python.exe manage.py test main.tests.test_structure_snapshots
 """
+from datetime import timedelta
+
 from django.test import TestCase
 from django.utils import timezone
 
@@ -217,6 +219,10 @@ class BackfillMigrationTests(TestCase):
         Order.objects.update(sender_directorate=None, sender_division=None, sender_rank=None)
         Deed.objects.update(sender_organization=None, sender_rank=None)
         DeedConsent.objects.update(organization=None, rank=None)
+        # Hujjatlar xodim ko'chishidan aniq oldin yaratilgan (Windows soati aniqligi past — sanalar teng chiqmasin)
+        earlier = timezone.now() - timedelta(days=1)
+        Deed.objects.update(date_creat=earlier)
+        DeedConsent.objects.update(date_creat=earlier)
 
         moved.department = dep_b
         moved.save()

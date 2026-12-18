@@ -48,9 +48,9 @@ const ru: Record<string, string> = {
   Yuborish: 'Отправить',
   'Imzolashga yuborildi': 'Отправлено на подпись',
   Yuborilmagan: 'Не отправлено',
-  'Imzolovchilarga yuborishni tasdiqlang?': 'Подтвердить отправку подписантам?',
-  "Hujjat hozircha faqat kelishuvchilarga yuborilgan. Imzolovchilar uni «Imzolashga yuborish» bosilgandan keyin oladi.":
-    'Документ пока отправлен только согласующим. Подписанты получат его после нажатия «Отправить на подпись».',
+  'imzolashga yuborishni tasdiqlang?': 'подтвердите отправку на подпись?',
+  "«Yuborilmagan» imzolovchi hujjatni hali ko'rmaydi. U hujjatni o'z qatoridagi yuborish belgisi bosilgandan keyin oladi.":
+    'Подписант со статусом «Не отправлено» пока не видит документ. Он получит его после нажатия значка отправки в его строке.',
   'Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz':
     'Отправлено согласующим. Подписантам отправите кнопкой «Отправить на подпись» в окне статуса документа',
   Izoh: 'Комментарий',

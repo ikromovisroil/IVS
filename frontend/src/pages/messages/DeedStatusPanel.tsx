@@ -13,12 +13,14 @@ import { useT } from '../../i18n'
 import { useRefresh } from './api'
 import MultiPicker from './MultiPicker'
 import { CONSENT_STATUS, SIGN_STATUS, formatDateTime } from './status'
-import type { Deed, DeedConsent, DeedPerson, PublicDeed, SignStatus } from './types'
+import type { Deed, DeedConsent, DeedPerson, PublicDeed, SignStatus, SignerRole } from './types'
 import ClipText from '../../components/ClipText'
 
 interface SignerRow {
-  key: 'sender' | 'receiver'
+  key: SignerRole
   n: number
+  /** Hujjat bu imzolovchiga hali yuborilmagan (faqat kelishuvchilarda) */
+  held: boolean
   person: DeedPerson | null
   status: SignStatus
   date: string | null
@@ -54,15 +56,14 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
   // Kelishuvchini olib tashlash: yaratuvchi — har qanday, boshqalar — o'zi qo'shganini (server: can_remove)
   const canRemoveAny = !!full && deed.consents.some((c) => c.can_remove)
   const canAdd = !!full?.can_add_consents
-  const canSend = !!full?.can_send_to_sign
-  // Kelishuvchilarga yuborilgan, imzolovchilarga hali yuborilmagan (main/deed_flow.py)
-  const held = deed.sent_to_sign === false
+  // Yaratuvchi hali yubormagan imzolovchilar — har birining qatorida alohida tugma (main/deed_flow.py)
+  const sendRoles: SignerRole[] = full?.send_roles ?? []
   const t = useT()
   const toast = useToast()
   const refresh = useRefresh()
   const [removing, setRemoving] = useState<DeedConsent | null>(null)
   const [adding, setAdding] = useState(false)
-  const [sending, setSending] = useState(false)
+  const [sending, setSending] = useState<SignerRow | null>(null)
 
   const remove = useMutation({
     mutationFn: (c: DeedConsent) => api(`/deed-consents/${c.id}/`, { method: 'DELETE' }),
@@ -75,10 +76,10 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
   })
 
   const send = useMutation({
-    mutationFn: () => api(`/deeds/${deed.id}/send-to-sign/`, { method: 'POST' }),
+    mutationFn: (role: SignerRole) => api(`/deeds/${deed.id}/send-to-sign/`, { method: 'POST', body: JSON.stringify({ role }) }),
     onSuccess: () => {
       toast('Imzolashga yuborildi')
-      setSending(false)
+      setSending(null)
       refresh()
     },
     onError: (e) => toast(e.message, 'error'),
@@ -88,6 +89,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
     {
       key: 'sender',
       n: 1,
+      held: deed.sender_sent === false,
       person: deed.sender_info,
       status: deed.status_sender,
       date: deed.date_sender,
@@ -98,6 +100,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
     signers.push({
       key: 'receiver',
       n: 2,
+      held: deed.receiver_sent === false,
       person: deed.receiver_info,
       status: deed.status_receiver,
       date: deed.date_receiver,
@@ -114,7 +117,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       label: t('Holati / Sana'),
       width: 160,
       render: (r) =>
-        held && r.status === 'viewed' ? (
+        r.held && r.status === 'viewed' ? (
           <StatusChip status="absent">{t('Yuborilmagan')}</StatusChip>
         ) : (
           <StatusDate chip={<StatusChip status={SIGN_STATUS[r.status].chip}>{t(SIGN_STATUS[r.status].label)}</StatusChip>} date={r.status === 'viewed' ? null : r.date} />
@@ -122,6 +125,19 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
     },
     { key: 'msg', label: t('Izoh'), render: (r) => note(r.message) },
   ]
+  if (sendRoles.length) {
+    signerColumns.push({
+      key: 'send',
+      label: '',
+      width: 56,
+      align: 'right',
+      render: (r) =>
+        sendRoles.includes(r.key) && (
+          <Button variant="ghost" size="sm" icon="ri-send-plane-line" iconOnly aria-label={t('Imzolashga yuborish')} title={t('Imzolashga yuborish')} onClick={() => setSending(r)} />
+        ),
+    })
+  }
+  const held = signers.some((r) => r.held && r.status === 'viewed')
   const consentColumns: DataTableColumn<DeedConsent>[] = [
     { key: 'n', label: t('T/R'), width: 56, render: (r) => deed.consents.indexOf(r) + 1 },
     { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => r.employee_organization || '' },
@@ -186,15 +202,10 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       <section>
         <div className="msg-section-head">
           <h3 className="type-label-md msg-section-title">{t('Imzolovchilar holati')}</h3>
-          {canSend && (
-            <Button size="md" icon="ri-quill-pen-line" onClick={() => setSending(true)}>
-              {t('Imzolashga yuborish')}
-            </Button>
-          )}
         </div>
         {held && (
           <p className="type-para-sm msg-muted">
-            {t("Hujjat hozircha faqat kelishuvchilarga yuborilgan. Imzolovchilar uni «Imzolashga yuborish» bosilgandan keyin oladi.")}
+            {t("«Yuborilmagan» imzolovchi hujjatni hali ko'rmaydi. U hujjatni o'z qatoridagi yuborish belgisi bosilgandan keyin oladi.")}
           </p>
         )}
         <DataTable rows={signers} columns={signerColumns} getRowId={(r) => r.key} rowHeight={60} minWidth={0} caption={t('Imzolovchilar holati')} />
@@ -216,11 +227,11 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
       {sending && (
         <ConfirmDialog
           title="Imzolashga yuborish"
-          message={t('Imzolovchilarga yuborishni tasdiqlang?')}
+          message={<>{sending.person?.full_name || t('Imzolovchi')} — {t('imzolashga yuborishni tasdiqlang?')}</>}
           confirmLabel="Yuborish"
           loading={send.isPending}
-          onConfirm={() => send.mutate()}
-          onClose={() => setSending(false)}
+          onConfirm={() => send.mutate(sending.key)}
+          onClose={() => setSending(null)}
         />
       )}
 

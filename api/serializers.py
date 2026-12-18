@@ -864,6 +864,10 @@ class DeedSerializer(serializers.ModelSerializer):
     can_add_consents = serializers.SerializerMethodField()
     can_reject = serializers.SerializerMethodField()
     can_send_to_sign = serializers.SerializerMethodField()
+    # Yaratuvchi hali yubormagan imzolovchilar: ["sender", "receiver"] — holat oynasidagi qator tugmalari
+    send_roles = serializers.SerializerMethodField()
+    # Barcha imzolovchilarga yuborilganmi (eski mijozlar uchun)
+    sent_to_sign = serializers.BooleanField(read_only=True)
     my_consent_id = serializers.SerializerMethodField()
 
     class Meta:
@@ -875,7 +879,8 @@ class DeedSerializer(serializers.ModelSerializer):
             'user', 'user_name', 'user_edit', 'message_user',
             'sender_can_add_consent', 'receiver_can_add_consent',
             'body', 'status', 'status_display', 'file', 'code', 'orders',
-            'date_creat', 'date_edit', 'consents', 'attachments', 'sent_to_sign', 'date_sent_sign',
+            'date_creat', 'date_edit', 'consents', 'attachments', 'sent_to_sign', 'sender_sent', 'date_sender_sent',
+            'receiver_sent', 'date_receiver_sent', 'send_roles',
             'can_edit', 'can_delete', 'can_manage_consents', 'can_add_consents', 'can_reject', 'can_send_to_sign',
             'my_consent_id',
         ]
@@ -911,14 +916,18 @@ class DeedSerializer(serializers.ModelSerializer):
         from main.deed_flow import can_send_to_sign
         return can_send_to_sign(deed, self._me())
 
+    def get_send_roles(self, deed):
+        from main.deed_flow import send_roles
+        return send_roles(deed, self._me())
+
     def get_can_reject(self, deed):
         me = self._me()
-        if not me or not deed.sent_to_sign:
+        if not me:
             return False
         if deed.receiver_id == me.id:
-            return deed.status_receiver == 'viewed'
+            return deed.receiver_sent and deed.status_receiver == 'viewed'
         if deed.sender_id == me.id:
-            return deed.status_sender == 'viewed'
+            return deed.sender_sent and deed.status_sender == 'viewed'
         return False
 
     def get_my_consent_id(self, deed):
