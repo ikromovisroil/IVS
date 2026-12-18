@@ -25,6 +25,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from .push_views import notify_deed_sender, notify_deed_watchers
+from .deed_flow import hold_until_sent
 from .html_pdf import HtmlPdfError, add_text_watermark_pdf_bytes, deed_to_pdf_bytes
 from .models import (
     Deed, DeedConsent, DeedFiles, Department, Directorate, Division, Employee, Goal, Material, MaterialMovement,
@@ -542,6 +543,7 @@ def document_post(request):
             for att in attachments:
                 DeedFiles.objects.create(deed=deed, file=att)
 
+            hold_until_sent(deed)   # kelishuvchisi bo'lsa imzolovchilarga hali yuborilmaydi
             _save_deed_pdf(deed)
 
     except HtmlPdfError as e:
@@ -551,11 +553,12 @@ def document_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("document_get")
 
-    notify_deed_sender(deed)
+    if deed.sent_to_sign:
+        notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi")
+    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -755,6 +758,7 @@ def svod_post(request):
                 objs = [DeedConsent(deed=deed, employee=e, status="viewed") for e in emps]
                 DeedConsent.objects.bulk_create(objs, ignore_conflicts=True)
 
+            hold_until_sent(deed)   # kelishuvchisi bo'lsa imzolovchilarga hali yuborilmaydi
             _save_deed_pdf(deed)
 
     except HtmlPdfError as e:
@@ -764,11 +768,12 @@ def svod_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("svod_get")
 
-    notify_deed_sender(deed)
+    if deed.sent_to_sign:
+        notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi")
+    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -834,6 +839,7 @@ def reest_post(request):
                 objs = [DeedConsent(deed=deed, employee=e, status="viewed") for e in emps]
                 DeedConsent.objects.bulk_create(objs, ignore_conflicts=True)
 
+            hold_until_sent(deed)   # kelishuvchisi bo'lsa imzolovchilarga hali yuborilmaydi
             _save_deed_pdf(deed)
 
     except HtmlPdfError as e:
@@ -843,11 +849,12 @@ def reest_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("reestr_get")
 
-    notify_deed_sender(deed)
+    if deed.sent_to_sign:
+        notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi")
+    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 
@@ -927,6 +934,7 @@ def service_post(request):
             for att in attachments:
                 DeedFiles.objects.create(deed=deed, file=att)
 
+            hold_until_sent(deed)   # kelishuvchisi bo'lsa imzolovchilarga hali yuborilmaydi
             _save_deed_pdf(deed)
 
     except HtmlPdfError as e:
@@ -936,11 +944,12 @@ def service_post(request):
         messages.error(request, "Xatolik yuz berdi. Qayta urinib ko'ring")
         return redirect("service_get")
 
-    notify_deed_sender(deed)
+    if deed.sent_to_sign:
+        notify_deed_sender(deed)
     if raw_ids:
         notify_deed_watchers(deed, emps)
 
-    messages.success(request, "Imzolashga yuborildi")
+    messages.success(request, "Imzolashga yuborildi" if deed.sent_to_sign else "Kelishuvchilarga yuborildi. Imzolovchilarga hujjat holati oynasidagi «Imzolashga yuborish» tugmasi bilan yuborasiz")
     return redirect("contact_user")
 
 

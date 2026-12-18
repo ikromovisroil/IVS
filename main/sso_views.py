@@ -420,6 +420,8 @@ def eimzo_return(request):
                     raise PermissionDenied("Sender emassiz")
                 if role == "receiver" and deed.receiver_id != req_emp.id:
                     raise PermissionDenied("Receiver emassiz")
+                if not deed.sent_to_sign:
+                    raise PermissionDenied("Hujjat hali imzolashga yuborilmagan")
 
                 now = timezone.now()
 

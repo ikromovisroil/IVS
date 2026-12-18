@@ -270,6 +270,74 @@ class ReportsApiTests(TestCase):
         deed = Deed.objects.get()
         self.assertEqual((deed.status, deed.sender_id, deed.organization_id), ("svod", self.boss.id, self.client_org.id))
 
+    def test_submit_without_agreements_goes_to_signer(self):
+        self.login(self.worker)
+        body = base64.b64encode("<div>Svod</div>".encode()).decode()
+        res = self.client.post(f"{URL}svod/submit/", {
+            "organizations[]": [self.client_org.id], "sender": self.boss.id, "body_encoded": body,
+        })
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertTrue(Deed.objects.get().sent_to_sign)
+
+    def test_submit_with_agreements_waits_until_sent_to_sign(self):
+        """EDO kabi: kelishuvchisi bor hujjat avval faqat kelishuvchilarga boradi, yaratuvchi keyin imzolovchiga yuboradi."""
+        agreer = make_emp(self.atm, self.region, dep=self.dep283, last="Kelishuvchi")
+        self.login(self.worker)
+        body = base64.b64encode("<div>Svod</div>".encode()).decode()
+        res = self.client.post(f"{URL}svod/submit/", {
+            "organizations[]": [self.client_org.id], "sender": self.boss.id, "body_encoded": body,
+            "agreements[]": [agreer.id],
+        })
+        self.assertEqual(res.status_code, 201, res.content)
+        self.assertTrue(res.json()["detail"].startswith("Kelishuvchilarga yuborildi"))
+        deed = Deed.objects.get()
+        self.assertFalse(deed.sent_to_sign)
+
+        msgs = "/api/v1/spa/messages/"
+        # imzolovchi: ro'yxatda yo'q, ochib ham, imzolab ham, rad etib ham bo'lmaydi
+        self.login(self.boss)
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 0)
+        self.assertEqual(self.client.get(f"{msgs}counts/").json()["sign"], 0)
+        self.assertEqual(self.client.get(f"/api/v1/deeds/{deed.id}/").status_code, 404)
+        self.assertEqual(self.client.post(f"{msgs}deeds/{deed.id}/approve/", {"return_to": "/messages/sign"}).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/reject/", {"message": "yo'q"}).status_code, 400)
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/").status_code, 404)
+
+        # kelishuvchi: hujjat unga keldi, lekin imzolashga yubora olmaydi
+        self.login(agreer)
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "agree"}).json()["count"], 1)
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/").status_code, 400)
+
+        # yaratuvchi istalgan paytda yuboradi (kelishuvchi hali kelishmagan bo'lsa ham)
+        self.login(self.worker)
+        self.assertTrue(self.client.get(f"{msgs}deeds/{deed.id}/").json()["can_send_to_sign"])
+        res = self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/")
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.json()["sent_to_sign"])
+        self.assertFalse(res.json()["can_send_to_sign"])
+        self.assertEqual(self.client.post(f"/api/v1/deeds/{deed.id}/send-to-sign/").status_code, 400)
+        deed.refresh_from_db()
+        self.assertTrue(deed.sent_to_sign)
+        self.assertIsNotNone(deed.date_sent_sign)
+
+        self.login(self.boss)
+        self.assertEqual(self.client.get(f"{msgs}deeds/", {"box": "sign"}).json()["count"], 1)
+        self.assertEqual(self.client.get(f"/api/v1/deeds/{deed.id}/").status_code, 200)
+
+    def test_send_to_sign_notifies_signer(self):
+        from main.deed_flow import send_to_sign
+        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sent_to_sign=False)
+        with mock.patch("main.push_views.notify_deed_sender") as notify, self.captureOnCommitCallbacks(execute=True):
+            send_to_sign(deed.id, self.worker)
+        notify.assert_called_once()
+
+    def test_signing_blocked_until_sent(self):
+        from main.deed_signing import SigningError, approve_as_signer
+        deed = Deed.objects.create(status="svod", sender=self.boss, user=self.worker, sent_to_sign=False)
+        with self.assertRaises(SigningError) as ctx:
+            approve_as_signer(deed.id, self.boss, "sender")
+        self.assertEqual(ctx.exception.code, "NOT_SENT")
+
     def test_submit_forbidden(self):
         self.login(self.client_user)
         self.assertEqual(self.client.post(f"{URL}document/submit/", {}).status_code, 403)

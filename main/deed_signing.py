@@ -45,6 +45,8 @@ def approve_as_signer(deed_id: int, employee, role: str, message: str = "") -> b
         deed = Deed.objects.select_for_update().get(pk=deed_id)
         if (deed.sender_id if role == "sender" else deed.receiver_id) != employee.id:
             raise SigningError("Siz bu hujjatning imzolovchisi emassiz", "NOT_SIGNER")
+        if not deed.sent_to_sign:
+            raise SigningError("Hujjat hali imzolashga yuborilmagan", "NOT_SENT")
 
         current = deed.status_sender if role == "sender" else deed.status_receiver
         if current == "rejected":

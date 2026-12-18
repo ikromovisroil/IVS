@@ -852,6 +852,7 @@ class DeedSerializer(serializers.ModelSerializer):
     can_manage_consents = serializers.SerializerMethodField()
     can_add_consents = serializers.SerializerMethodField()
     can_reject = serializers.SerializerMethodField()
+    can_send_to_sign = serializers.SerializerMethodField()
     my_consent_id = serializers.SerializerMethodField()
 
     class Meta:
@@ -863,8 +864,9 @@ class DeedSerializer(serializers.ModelSerializer):
             'user', 'user_name', 'user_edit', 'message_user',
             'sender_can_add_consent', 'receiver_can_add_consent',
             'body', 'status', 'status_display', 'file', 'code', 'orders',
-            'date_creat', 'date_edit', 'consents', 'attachments',
-            'can_edit', 'can_delete', 'can_manage_consents', 'can_add_consents', 'can_reject', 'my_consent_id',
+            'date_creat', 'date_edit', 'consents', 'attachments', 'sent_to_sign', 'date_sent_sign',
+            'can_edit', 'can_delete', 'can_manage_consents', 'can_add_consents', 'can_reject', 'can_send_to_sign',
+            'my_consent_id',
         ]
         read_only_fields = fields
 
@@ -894,9 +896,13 @@ class DeedSerializer(serializers.ModelSerializer):
         me = self._me()
         return bool(me and _deed_consents_open(deed) and _can_add_consents(deed, me))
 
+    def get_can_send_to_sign(self, deed):
+        from main.deed_flow import can_send_to_sign
+        return can_send_to_sign(deed, self._me())
+
     def get_can_reject(self, deed):
         me = self._me()
-        if not me:
+        if not me or not deed.sent_to_sign:
             return False
         if deed.receiver_id == me.id:
             return deed.status_receiver == 'viewed'

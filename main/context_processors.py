@@ -180,7 +180,7 @@ def contact_badge_counts(request):
     if not employee:
         return empty
 
-    contact_count = Deed.objects.filter(
+    contact_count = Deed.objects.filter(sent_to_sign=True).filter(
         Q(sender_id=employee.id, status_sender="viewed") |
         Q(receiver_id=employee.id, status_receiver="viewed")
     ).distinct().count()

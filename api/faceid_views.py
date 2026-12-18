@@ -81,6 +81,9 @@ class FaceIDSessionCreateView(APIView):
             role, current = "sender", deed.status_sender
         else:
             raise PermissionDenied("Sizga ruxsat yo'q")
+        if not deed.sent_to_sign:
+            from main.deed_flow import NOT_SENT_MESSAGE
+            raise ValidationError({"detail": NOT_SENT_MESSAGE})
         if current != "viewed":
             raise ValidationError({"detail": "Bu hujjat holatida amal bajarib bo'lmaydi"})
 

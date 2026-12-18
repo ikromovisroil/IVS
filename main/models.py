@@ -850,6 +850,12 @@ class Deed(models.Model):
     sender_can_add_consent = models.BooleanField(default=False)
     receiver_can_add_consent = models.BooleanField(default=False)
 
+    # EDO kabi: kelishuvchilari bor dalolatnoma/svod/reestr/sarf material avval faqat kelishuvchilarga boradi.
+    # Yaratuvchi "Imzolashga yuborish" ni bosmaguncha imzolovchilar (sender/receiver) hujjatni ko'rmaydi va imzolay
+    # olmaydi (main/deed_flow.py). Eski hujjatlar va kelishuvchisiz hujjatlar — True.
+    sent_to_sign = models.BooleanField(default=True, db_index=True)
+    date_sent_sign = models.DateTimeField(null=True, blank=True)
+
     user = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name='deed_user', null=True, blank=True, db_index=True)
     user_edit = models.BooleanField(default=True)
     message_user = models.TextField(null=True, blank=True)
