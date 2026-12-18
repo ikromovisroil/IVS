@@ -441,22 +441,20 @@ def _format_order_card(o) -> str:
     """
     sender = o.sender
 
-    rank_part = f" {sender.rank.name}" if sender and sender.rank else ""
+    # Lavozim va tashkilot ierarxiyasi — ariza yuborilgan paytdagi (xodim keyin ko'chgan bo'lsa ham)
+    rank = o.sender_rank_at
+    rank_part = f" {rank.name}" if sender and rank else ""
     author = f"{sender.full_name}{rank_part}" if sender else "-"
 
     date_str = o.date_creat.strftime("%d.%m.%Y, %H:%M") if o.date_creat else "-"
 
     # Tashkilot ierarxiyasi - saytdagidek, mavjud bo'lgan darajalar
     # alohida qatorda ko'rsatiladi (bo'sh bo'lganlari tashlab ketiladi).
-    org_lines = []
-    if sender and sender.organization:
-        org_lines.append(sender.organization.name)
-    if sender and sender.department:
-        org_lines.append(sender.department.name)
-    if sender and sender.directorate:
-        org_lines.append(sender.directorate.name)
-    if sender and sender.division:
-        org_lines.append(sender.division.name)
+    org_lines = [
+        unit.name for unit in (o.sender_organization_at, o.sender_department_at,
+                               o.sender_directorate_at, o.sender_division_at)
+        if unit
+    ]
     org_text = "\n".join(org_lines) if org_lines else "-"
 
     phone = sender.phone if sender and sender.phone else "-"

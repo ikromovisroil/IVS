@@ -51,8 +51,8 @@ ORDER_DEED_BODY_TEMPLATE = "main/partials/order_deed_body.html"
 def order_deed_queryset():
     """Akt matni uchun kerakli bog'lanishlar bilan arizalar."""
     return Order.objects.select_related(
-        "sender", "sender__organization",
-        "sender__department", "receiver", "receiver__rank",
+        "sender", "sender__organization", "sender__department", "sender__rank",
+        "sender_organization", "sender_department", "sender_rank", "receiver", "receiver__rank", "receiver_rank",
         "technics",
     ).prefetch_related(
         Prefetch("materials", queryset=OrderMaterial.objects.select_related("material", "material__unit"))
@@ -60,10 +60,11 @@ def order_deed_queryset():
 
 
 def order_deed_context(order):
-    """Akt sahifasi va matni konteksti: imzolovchilar — ariza muallifi tashkiloti xodimlari."""
+    """Akt sahifasi va matni konteksti: imzolovchilar — ariza yuborilgan paytdagi muallif tashkiloti xodimlari
+    (muallif keyin boshqa tashkilotga ko'chgan bo'lsa ham)."""
+    org = order.sender_organization_at
     employees = (
-        Employee.objects
-        .filter(organization=order.sender.organization)
+        (Employee.objects.filter(organization=org) if org else Employee.objects.none())
         .select_related("organization", "rank")
     )
     return {"order": order, "employees": employees, "today": timezone.now()}
@@ -76,7 +77,7 @@ def create_order_act(order, employee, sender, body, message):
     """
     with transaction.atomic():
         deed = Deed.objects.create(
-            organization=order.sender.organization,
+            organization=order.sender_organization_at,
             sender_id=sender.id,
             user_id=employee.id,
             message_user=message,
@@ -86,8 +87,10 @@ def create_order_act(order, employee, sender, body, message):
         deed.orders.set([order.id])
 
         if order.sender_id != sender.id:
+            # Muallif va ijrochi — ariza paytidagi tashkilot/lavozim bilan
             sender_consent = DeedConsent.objects.create(
                 deed=deed, employee=order.sender, status="approved",
+                organization=order.sender_organization_at, rank=order.sender_rank_at,
             )
             if order.date_approved:
                 DeedConsent.objects.filter(pk=sender_consent.pk).update(
@@ -96,6 +99,7 @@ def create_order_act(order, employee, sender, body, message):
         if order.receiver_id != sender.id:
             receiver_consent = DeedConsent.objects.create(
                 deed=deed, employee=order.receiver, status="approved",
+                organization_id=order.receiver.organization_id, rank=order.receiver_rank_at,
             )
             if order.date_finished:
                 DeedConsent.objects.filter(pk=receiver_consent.pk).update(

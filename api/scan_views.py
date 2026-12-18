@@ -67,12 +67,15 @@ def _parse(text):
     return None
 
 
-def _person(employee):
+def _person(employee, organization=None, at_time=False):
+    """at_time=True: tashkilot — hujjat paytidagi (surat), xodimning hozirgisi emas."""
     if not employee:
         return None
+    if not at_time:
+        organization = employee.organization
     return {
         "full_name": employee.full_name,
-        "organization_name": employee.organization.name if employee.organization_id else None,
+        "organization_name": organization.name if organization else None,
     }
 
 
@@ -113,8 +116,9 @@ class ScanView(APIView):
 
     def _deed(self, request, code, pk):
         deed = (
-            Deed.objects.select_related("user__organization", "sender__organization", "receiver__organization")
-            .prefetch_related("deedconsent_set__employee__organization")
+            Deed.objects.select_related("user__organization", "sender__organization", "receiver__organization",
+                                        "sender_organization", "receiver_organization")
+            .prefetch_related("deedconsent_set__employee__organization", "deedconsent_set__organization")
             .filter(pk=pk, code=code).first()
         )
         if deed is None:
@@ -122,15 +126,15 @@ class ScanView(APIView):
 
         # Hujjat PDF'i va to'liq ochish faqat ishtirokchiga; boshqalar faqat holatni ko'radi (QR orqali tekshirish)
         can_open = _visible_deeds(request.user).filter(pk=deed.pk).exists()
-        signers = [{"role": "sender", "person": _person(deed.sender), "status": deed.status_sender,
+        signers = [{"role": "sender", "person": _person(deed.sender, deed.sender_organization_at, at_time=True), "status": deed.status_sender,
                     "status_display": deed.get_status_sender_display(), "date": deed.date_sender,
                     "message": deed.message_sender}]
         if deed.receiver_id:
-            signers.append({"role": "receiver", "person": _person(deed.receiver), "status": deed.status_receiver,
+            signers.append({"role": "receiver", "person": _person(deed.receiver, deed.receiver_organization_at, at_time=True), "status": deed.status_receiver,
                             "status_display": deed.get_status_receiver_display(), "date": deed.date_receiver,
                             "message": deed.message_receiver})
         consents = [{
-            "person": _person(c.employee), "status": c.status, "status_display": c.get_status_display(),
+            "person": _person(c.employee, c.organization_at, at_time=True), "status": c.status, "status_display": c.get_status_display(),
             "date": c.date_edit if c.status in ("approved", "rejected") else None, "message": c.message,
         } for c in deed.deedconsent_set.all()]
         return Response({

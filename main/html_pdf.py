@@ -253,6 +253,8 @@ def _create_deed_for_order(order, request=None):
             organization_id=order.sender_organization_id or order.sender.organization_id,
             user_region_id=order.sender_region_id or order.sender.region_id,
             sender=order.sender,
+            sender_organization=order.sender_organization_at,
+            sender_rank=order.sender_rank_at,
             status_sender="approved",
             date_sender=order.date_accepted,
             receiver=order.user,
@@ -277,6 +279,8 @@ def _create_deed_for_order(order, request=None):
                 deed=deed,
                 employee=order.receiver,
                 status="approved",
+                organization_id=order.receiver.organization_id,
+                rank=order.receiver_rank_at,       # ariza bajarilgan paytdagi lavozim
             )
 
         try:

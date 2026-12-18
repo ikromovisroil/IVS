@@ -333,6 +333,7 @@ def list_orders_to_execute(employee: Employee, context: str = "atm", limit: int 
         .select_related(
             "goal", "sender", "sender__organization", "sender__department",
             "sender__directorate", "sender__division", "sender__rank",
+            "sender_organization", "sender_department", "sender_directorate", "sender_division", "sender_rank",
         )
         .order_by("id")[:limit]
     )
@@ -342,6 +343,7 @@ def list_orders_to_execute(employee: Employee, context: str = "atm", limit: int 
         .select_related(
             "goal", "sender", "sender__organization", "sender__department",
             "sender__directorate", "sender__division", "sender__rank",
+            "sender_organization", "sender_department", "sender_directorate", "sender_division", "sender_rank",
         )
         .order_by("id")[:limit]
     )
@@ -477,6 +479,7 @@ def list_completed_orders(employee: Employee, context: str = "atm", limit: int =
         .select_related(
             "goal", "sender", "sender__organization", "sender__department",
             "sender__directorate", "sender__division", "sender__rank",
+            "sender_organization", "sender_department", "sender_directorate", "sender_division", "sender_rank",
         )
         .order_by("-id")[:limit]
     )

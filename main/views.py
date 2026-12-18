@@ -110,6 +110,14 @@ def _deed_consents_open(deed):
     return not signed
 
 
+def _party_org_id(deed, role):
+    """Imzolovchi (sender) / vakil (receiver) ning hujjat paytidagi tashkiloti: surat, yo'q bo'lsa hozirgisi."""
+    snap = getattr(deed, f"{role}_organization_id")
+    if snap or not getattr(deed, f"{role}_id"):
+        return snap
+    return getattr(deed, role).organization_id
+
+
 def _deed_consent_scope(deed, employee):
     """Kelishuvchi sifatida tanlash mumkin bo'lgan xodimlar (Q) — kim qidirishidan qat'i nazar bir xil.
     Hujjatda qatnashuvchi tashkilotlar: hujjat tashkiloti (yaratuvchi), imzolovchi, qabul qiluvchi va kelishuvchilar.
@@ -119,11 +127,12 @@ def _deed_consent_scope(deed, employee):
     from .models import Organization
     creator = deed.user
     org_ids = {deed.organization_id or (creator.organization_id if creator else None)}
-    for emp in (deed.sender, deed.receiver):
-        if emp is not None:
-            org_ids.add(emp.organization_id)
+    # Tashkilotlar — hujjat paytidagi (surat; yo'q bo'lsa xodimning hozirgisi)
+    org_ids.add(_party_org_id(deed, "sender"))
+    org_ids.add(_party_org_id(deed, "receiver"))
     org_ids.update(
-        deed.deedconsent_set.exclude(employee__isnull=True).values_list("employee__organization_id", flat=True)
+        snap or live for snap, live in deed.deedconsent_set.exclude(employee__isnull=True)
+        .values_list("organization_id", "employee__organization_id")
     )
     org_ids.discard(None)
     for oid in list(org_ids):                       # bog'langan (aslida bitta) tashkilotlar ham qatnashuvchi
@@ -166,8 +175,8 @@ def deed_edit_choices(deed, employee):
 
     creator = deed.user
     creator_org = creator.organization_id if creator else None
-    sender_org = deed.sender.organization_id if deed.sender_id else None
-    receiver_org = deed.receiver.organization_id if deed.receiver_id else None
+    sender_org = _party_org_id(deed, "sender")
+    receiver_org = _party_org_id(deed, "receiver")
     base_region = deed.user_region_id or (creator.region_id if creator else None)
 
     def signatories(person):

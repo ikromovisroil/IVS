@@ -51,14 +51,17 @@ BOXES = {
 }
 
 
-def _person(emp):
+def _person(emp, organization=None, rank=None, at_time=False):
+    """at_time=True: tashkilot/lavozim — hujjat paytidagi (surat) qiymatlar, xodimning hozirgisi emas."""
     if not emp:
         return None
+    if not at_time:
+        organization, rank = emp.organization, emp.rank
     return {
         "id": emp.id,
         "full_name": emp.full_name,
-        "organization_name": emp.organization.name if emp.organization_id else None,
-        "rank_name": emp.rank.name if emp.rank_id else None,
+        "organization_name": organization.name if organization else None,
+        "rank_name": rank.name if rank else None,
         "region_name": emp.region.name if emp.region_id else None,
     }
 
@@ -78,15 +81,16 @@ class MessagesDeedSerializer(DeedSerializer):
         return _person(deed.user)
 
     def get_sender_info(self, deed):
-        return _person(deed.sender)
+        return _person(deed.sender, deed.sender_organization_at, deed.sender_rank_at, at_time=True)
 
     def get_receiver_info(self, deed):
-        return _person(deed.receiver)
+        return _person(deed.receiver, deed.receiver_organization_at, deed.receiver_rank_at, at_time=True)
 
 
 PERSON_RELATED = []
 for _p in ("user", "sender", "receiver"):
     PERSON_RELATED += [_p, f"{_p}__organization", f"{_p}__rank", f"{_p}__region"]
+PERSON_RELATED += ["sender_organization", "sender_rank", "receiver_organization", "receiver_rank"]   # hujjat paytidagi surat
 
 
 class MessagesDeedViewSet(DeedViewSet):
@@ -100,7 +104,7 @@ class MessagesDeedViewSet(DeedViewSet):
         qs = _visible_deeds(self.request.user).select_related("organization", *PERSON_RELATED).prefetch_related(
             "orders", "deedfiles_set",
             Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                "employee", "employee__organization", "employee__rank", "added_by").order_by("id")),
+                "employee", "employee__organization", "employee__rank", "added_by", "organization", "rank").order_by("id")),
         )
         if self.action == "list":
             box = (self.request.query_params.get("box") or "").strip()
@@ -290,7 +294,7 @@ class StatusView(APIView):
         deed = get_object_or_404(
             Deed.objects.select_related("organization", *PERSON_RELATED).prefetch_related(
                 Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                    "employee", "employee__organization", "employee__rank", "added_by").order_by("id"))
+                    "employee", "employee__organization", "employee__rank", "added_by", "organization", "rank").order_by("id"))
             ),
             pk=pk, code=code,
         )

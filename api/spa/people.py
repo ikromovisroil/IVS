@@ -267,10 +267,11 @@ class FilesView(APIView):
                     "organization", "user", "user__region", "user__organization", "user__rank", "user_region",
                     "sender", "sender__organization", "sender__rank",
                     "receiver", "receiver__organization", "receiver__rank",
+                    "sender_organization", "sender_rank", "receiver_organization", "receiver_rank",
                 )
                 .prefetch_related(
                     Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                        "employee", "employee__organization", "employee__rank").order_by("id")),
+                        "employee", "employee__organization", "employee__rank", "organization", "rank").order_by("id")),
                     "deedfiles_set",
                 )
                 .order_by("-id")

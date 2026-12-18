@@ -78,7 +78,7 @@
                     <tbody>
                         <tr>
                             <td>1</td>
-                            <td>{{ d.sender.organization }}</td>
+                            <td>{{ d.sender_organization_at|default:"" }}</td>
                             <td>{{ d.sender.full_name }}</td>
                             <td>
                                 {% if d.status_sender == 'viewed' %}
@@ -95,7 +95,7 @@
                         {% if d.receiver %}
                         <tr>
                             <td>2</td>
-                            <td>{{ d.receiver.organization }}</td>
+                            <td>{{ d.receiver_organization_at|default:"" }}</td>
                             <td>{{ d.receiver.full_name }}</td>
                             <td>
                                 {% if d.status_receiver == 'viewed' %}
@@ -135,7 +135,7 @@
                         {% for dc in d.deedconsent_set.all %}
                         <tr>
                             <td>{{ forloop.counter }}</td>
-                            <td>{{ dc.employee.organization.name }}</td>
+                            <td>{{ dc.organization_at.name|default:"" }}</td>
                             <td>{{ dc.employee.full_name }}</td>
                             <td>
                                 {% if dc.status == 'viewed' %}

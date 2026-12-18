@@ -618,6 +618,11 @@ class Order(models.Model):
     sender_region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
     sender_department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
     receiver_region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
+    # Yuboruvchining o'sha paytdagi boshqarmasi, bo'limi, lavozimi va bajaruvchining lavozimi (yuqoridagi surat bilan birga)
+    sender_directorate = models.ForeignKey(Directorate, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
+    sender_division = models.ForeignKey(Division, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
+    sender_rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
+    receiver_rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
 
     date_creat = models.DateTimeField(auto_now_add=True)
     date_edit = models.DateTimeField(auto_now=True)
@@ -648,34 +653,84 @@ class Order(models.Model):
             "rejected": "date_rejected",
         }
 
+        old = Order.objects.filter(pk=self.pk).values("status", "receiver_id").first() if self.pk else None
+
         date_field = status_date_map.get(self.status)
         if date_field:
             # Sana faqat holat HAQIQATAN o'zgarganda (yoki hali bo'sh bo'lsa) yoziladi. Aks holda yakunlangan arizani
             # qayta saqlash (masalan material qo'shish) sanani siljitib, arizani boshqa oy hisobotiga o'tkazib yuborardi.
             changed = True
-            if self.pk:
-                old_status = Order.objects.filter(pk=self.pk).values_list("status", flat=True).first()
-                changed = old_status != self.status or getattr(self, date_field) is None
+            if old is not None:
+                changed = old["status"] != self.status or getattr(self, date_field) is None
             if changed:
                 setattr(self, date_field, now)
                 if update_fields is not None and date_field not in update_fields:
                     update_fields.append(date_field)
 
-        # Surat: yuboruvchi joyi yaratilganda, bajaruvchi hududi qabul qilinganda bir marta yoziladi
+        # Surat: yuboruvchi joyi yaratilganda, bajaruvchi hududi qabul qilinganda bir marta yoziladi.
+        # Eski (surati to'liq bo'lmagan) arizani qayta saqlaganda bo'sh joylar xodimning HOZIRGI ma'lumoti bilan
+        # to'ldirilmaydi: u boshqa joyga ko'chgan bo'lishi mumkin.
         snapshot = []
-        if self.sender_id and not (self.sender_organization_id or self.sender_region_id or self.sender_department_id):
+        if self.sender_id and not self.has_sender_snapshot:
             sender = self.sender
             self.sender_organization_id = sender.organization_id
             self.sender_region_id = sender.region_id
             self.sender_department_id = sender.department_id
-            snapshot += ["sender_organization", "sender_region", "sender_department"]
+            self.sender_directorate_id = sender.directorate_id
+            self.sender_division_id = sender.division_id
+            self.sender_rank_id = sender.rank_id
+            snapshot += ["sender_organization", "sender_region", "sender_department",
+                         "sender_directorate", "sender_division", "sender_rank"]
+        receiver_changed = old is not None and old["receiver_id"] != self.receiver_id
         if self.receiver_id and not self.receiver_region_id:
             self.receiver_region_id = self.receiver.region_id
-            snapshot.append("receiver_region")
+            self.receiver_rank_id = self.receiver.rank_id
+            snapshot += ["receiver_region", "receiver_rank"]
+        elif self.receiver_id and receiver_changed:
+            # Boshqa bajaruvchiga o'tkazildi: lavozim yangi bajaruvchiniki
+            self.receiver_rank_id = self.receiver.rank_id
+            snapshot.append("receiver_rank")
         if snapshot and update_fields:
             update_fields.extend(f for f in snapshot if f not in update_fields)
 
         super().save(*args, **kwargs)
+
+    # ── Ariza paytidagi ma'lumot: surat bo'lsa — surat (bo'sh joyi ham bo'sh qoladi, xodim ko'chgan bo'lishi
+    # mumkin), surat umuman bo'lmasa (juda eski yozuv) — xodimning hozirgi ma'lumoti ──
+    @property
+    def has_sender_snapshot(self):
+        return bool(self.sender_organization_id or self.sender_region_id or self.sender_department_id)
+
+    def _sender_at(self, field):
+        if self.has_sender_snapshot:
+            return getattr(self, f"sender_{field}")
+        return getattr(self.sender, field) if self.sender_id else None
+
+    @property
+    def sender_organization_at(self):
+        return self._sender_at("organization")
+
+    @property
+    def sender_department_at(self):
+        return self._sender_at("department")
+
+    @property
+    def sender_directorate_at(self):
+        return self._sender_at("directorate")
+
+    @property
+    def sender_division_at(self):
+        return self._sender_at("division")
+
+    @property
+    def sender_rank_at(self):
+        return self._sender_at("rank")
+
+    @property
+    def receiver_rank_at(self):
+        if self.receiver_region_id:
+            return self.receiver_rank
+        return self.receiver.rank if self.receiver_id else None
 
     @property
     def materials_all(self):
@@ -697,6 +752,22 @@ class Order(models.Model):
         permissions = [
             ("confirm_order", "Arizani tasdiqlash"),
         ]
+
+
+def order_sender_rank_name(prefix="order__"):
+    """So'rovlar uchun Order.sender_rank_at.name ning SQL ifodasi (`prefix` — Order gacha bo'lgan yo'l)."""
+    p = prefix
+    has_snapshot = (models.Q(**{f"{p}sender_organization__isnull": False}) | models.Q(**{f"{p}sender_region__isnull": False})
+                    | models.Q(**{f"{p}sender_department__isnull": False}))
+    return models.Case(models.When(has_snapshot, then=models.F(f"{p}sender_rank__name")),
+                       default=models.F(f"{p}sender__rank__name"), output_field=models.CharField())
+
+
+def order_receiver_rank_name(prefix="order__"):
+    """So'rovlar uchun Order.receiver_rank_at.name ning SQL ifodasi."""
+    p = prefix
+    return models.Case(models.When(models.Q(**{f"{p}receiver_region__isnull": False}), then=models.F(f"{p}receiver_rank__name")),
+                       default=models.F(f"{p}receiver__rank__name"), output_field=models.CharField())
 
 
 class SnapshotQuerySet(models.QuerySet):
@@ -881,16 +952,39 @@ class Deed(models.Model):
     # "Surat": hujjat yaratilgan paytdagi hudud (yaratuvchi, bo'lmasa imzolovchi hududi). Xodim keyin ko'chsa ham
     # hujjatlar qidiruvidagi hudud filtri o'zgarmaydi. (Tashkilot `organization` maydonida allaqachon saqlanadi.)
     user_region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
+    # "Surat": imzolovchi va tashkilot vakilining hujjatga biriktirilgan paytdagi tashkiloti va lavozimi.
+    # Xodim keyin boshqa tashkilotga ko'chsa ham hujjat va hujjatlar qidiruvi eski tashkilot bo'yicha qoladi.
+    sender_organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
+    sender_rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
+    receiver_organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
+    receiver_rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
 
     def generate_code(self):
         chars = string.ascii_uppercase + string.digits
         return ''.join(secrets.choice(chars) for _ in range(10))     # QR kod orqali ochiladigan manzil: taxmin qilib bo'lmasligi kerak
 
     def save(self, *args, **kwargs):
-        if self.pk:
-            old = Deed.objects.filter(pk=self.pk).first()
-            if old and self.file and old.file and old.file != self.file:
-                old.file.delete(save=False)
+        old = Deed.objects.filter(pk=self.pk).only("file", "sender_id", "receiver_id").first() if self.pk else None
+        if old and self.file and old.file and old.file != self.file:
+            old.file.delete(save=False)
+
+        # Imzolovchi/vakil yangi biriktirilganda yoki almashtirilganda uning hozirgi tashkiloti va lavozimi yoziladi
+        update_fields = kwargs.get("update_fields")
+        filled = []
+        for role in ("sender", "receiver"):
+            if update_fields is not None and role not in update_fields:
+                continue
+            emp_id = getattr(self, f"{role}_id")
+            if old is not None and getattr(old, f"{role}_id") == emp_id:
+                continue
+            if old is None and getattr(self, f"{role}_organization_id"):
+                continue    # yaratuvchi suratni o'zi bergan (masalan arizadagi surat)
+            emp = getattr(self, role) if emp_id else None
+            setattr(self, f"{role}_organization_id", emp.organization_id if emp else None)
+            setattr(self, f"{role}_rank_id", emp.rank_id if emp else None)
+            filled += [f"{role}_organization", f"{role}_rank"]
+        if filled and update_fields is not None:
+            kwargs["update_fields"] = list(update_fields) + [f for f in filled if f not in update_fields]
 
         if not self.code:
             while True:
@@ -908,6 +1002,29 @@ class Deed(models.Model):
                 self.user_region_id = creator.region_id
 
         super().save(*args, **kwargs)
+
+    # Hujjat paytidagi tashkilot/lavozim: surat bo'lsa — surat, bo'lmasa (eski, aniqlab bo'lmagan yozuv) — hozirgisi
+    def _party_at(self, role, field):
+        if getattr(self, f"{role}_organization_id"):
+            return getattr(self, f"{role}_{field}")
+        emp = getattr(self, role) if getattr(self, f"{role}_id") else None
+        return getattr(emp, field) if emp else None
+
+    @property
+    def sender_organization_at(self):
+        return self._party_at("sender", "organization")
+
+    @property
+    def sender_rank_at(self):
+        return self._party_at("sender", "rank")
+
+    @property
+    def receiver_organization_at(self):
+        return self._party_at("receiver", "organization")
+
+    @property
+    def receiver_rank_at(self):
+        return self._party_at("receiver", "rank")
 
     def __str__(self):
         return f"Dalolatnoma {self.code}"
@@ -930,7 +1047,32 @@ class DeedFiles(models.Model):
         verbose_name_plural = "Xujatlar ilovasi"
 
 
+def fill_consent_snapshots(consents):
+    """Kelishuvchining qo'shilgan paytdagi tashkiloti va lavozimi (bitta so'rov bilan)."""
+    need = [c for c in consents if c.employee_id and not c.organization_id and not c.rank_id]
+    if not need:
+        return
+    data = {
+        pk: (org_id, rank_id)
+        for pk, org_id, rank_id in Employee.objects.filter(id__in={c.employee_id for c in need})
+        .values_list("id", "organization_id", "rank_id")
+    }
+    for c in need:
+        c.organization_id, c.rank_id = data.get(c.employee_id, (None, None))
+
+
+class DeedConsentQuerySet(models.QuerySet):
+    """bulk_create save() ni chaqirmaydi — kelishuvchi surati shu yerda ham to'ldiriladi."""
+
+    def bulk_create(self, objs, *args, **kwargs):
+        objs = list(objs)
+        fill_consent_snapshots(objs)
+        return super().bulk_create(objs, *args, **kwargs)
+
+
 class DeedConsent(models.Model):
+    objects = DeedConsentQuerySet.as_manager()
+
     deed = models.ForeignKey(Deed, on_delete=models.CASCADE, db_index=True)
     employee = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, db_index=True)
     message = models.TextField(null=True, blank=True)
@@ -942,8 +1084,28 @@ class DeedConsent(models.Model):
     # Kim qo'shgan (holat oynasidagi "Kelishuvchi qo'shish"): o'zi qo'shgan, hali javob bermagan kelishuvchini o'chira oladi.
     # Bo'sh — hujjat yaratilganda yoki tahrirlanganda yaratuvchi qo'shgan (yaratuvchi esa hammasini o'chira oladi).
     added_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    # "Surat": kelishuvchining qo'shilgan paytdagi tashkiloti va lavozimi (keyin ko'chsa ham hujjatda eskisi qoladi)
+    organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', db_index=True, editable=False)
+    rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name='+', editable=False)
     date_creat = models.DateTimeField(auto_now_add=True)
     date_edit = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.pk:
+            fill_consent_snapshots([self])
+        super().save(*args, **kwargs)
+
+    @property
+    def organization_at(self):
+        if self.organization_id:
+            return self.organization
+        return self.employee.organization if self.employee_id else None
+
+    @property
+    def rank_at(self):
+        if self.organization_id:
+            return self.rank
+        return self.employee.rank if self.employee_id else None
 
     def __str__(self):
         return f"Kelishuvchi #{self.id} → {self.employee}"

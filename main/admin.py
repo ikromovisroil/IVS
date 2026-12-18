@@ -333,35 +333,55 @@ class MaterialUserAdmin(admin.ModelAdmin):
 # Order
 # =========================
 
-# Arizaning "surati" maydonlari (yuboruvchi/qabul qiluvchi joyi). Odatda ariza yaratilganda o'zi yoziladi; yuboruvchida
-# hudud/bo'lim biriktirilmagan bo'lsa bo'sh qoladi va ariza hech kimga ko'rinmaydi. Admin shuni shu yerdan tuzatadi.
-ORDER_SNAPSHOT_FIELDS = ("sender_organization", "sender_region", "sender_department", "receiver_region")
+class SnapshotAdminMixin:
+    """
+    "Surat" maydonlari (modelda editable=False FK: o'sha paytdagi tashkilot, bo'lim, lavozim...) odatda o'zi yoziladi.
+    Admin ularni ko'radi va kerak bo'lsa tuzatadi (masalan xodim ko'chganidan keyin aniqlab bo'lmagan eski yozuv).
+    Forma maydonlari alohida e'lon qilinadi (qidiruvli ro'yxat), saqlash save_model da.
+    """
+    snapshot_fields = ()
 
+    def get_exclude(self, request, obj=None):
+        return tuple(super().get_exclude(request, obj) or ()) + tuple(self.snapshot_fields)
 
-class OrderAdminForm(forms.ModelForm):
-    # Modelda editable=False bo'lgani uchun forma maydonlari alohida e'lon qilinadi, saqlash OrderAdmin.save_model da
-    sender_organization = forms.ModelChoiceField(Organization.objects.all(), required=False, label="Sender organization")
-    sender_region = forms.ModelChoiceField(Region.objects.all(), required=False, label="Sender region")
-    sender_department = forms.ModelChoiceField(Department.objects.all(), required=False, label="Sender department")
-    receiver_region = forms.ModelChoiceField(Region.objects.all(), required=False, label="Receiver region")
+    def get_form(self, request, obj=None, **kwargs):
+        model, names = self.model, self.snapshot_fields
 
-    class Meta:
-        model = Order
-        fields = "__all__"
+        def __init__(form_self, *args, **kw):
+            base.__init__(form_self, *args, **kw)
+            if form_self.instance and form_self.instance.pk:
+                for name in names:
+                    form_self.fields[name].initial = getattr(form_self.instance, f"{name}_id")
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.instance and self.instance.pk:
-            for name in ORDER_SNAPSHOT_FIELDS:
-                self.fields[name].initial = getattr(self.instance, f"{name}_id")
+        attrs = {"__init__": __init__}
+        for name in names:
+            field = model._meta.get_field(name)
+            attrs[name] = forms.ModelChoiceField(
+                field.related_model._default_manager.all(), required=False,
+                label=field.verbose_name.replace("_", " ").capitalize(),
+                widget=AutocompleteSelect(field, self.admin_site),
+            )
+        base = self.form
+        kwargs["form"] = type(f"{model.__name__}SnapshotForm", (base,), attrs)
+        return super().get_form(request, obj, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        for name in self.snapshot_fields:
+            if name in form.cleaned_data:
+                value = form.cleaned_data[name]
+                setattr(obj, f"{name}_id", value.pk if value else None)
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(SnapshotAdminMixin, admin.ModelAdmin):
     """Arizani admin o'chira oladi (django 'delete_order' ruxsati bilan; superadmin — doim). Materiallari ham o'chadi,
     lekin ombor qoldig'i QAYTMAYDI (OrderMaterial dagidek: admin tuzatish uchun). Bog'langan hujjatlar o'chmaydi."""
-    form = OrderAdminForm
-    exclude = ORDER_SNAPSHOT_FIELDS   # modeldagi (editable=False) maydonlar; formada e'lon qilingan versiyalari ishlaydi
+    # Arizaning "surati" (yuboruvchining ariza paytidagi joyi, lavozimi; bajaruvchi hududi, lavozimi). Odatda ariza
+    # yaratilganda o'zi yoziladi; yuboruvchida hudud/bo'lim biriktirilmagan bo'lsa bo'sh qoladi va ariza hech kimga
+    # ko'rinmaydi. Admin shuni shu yerdan tuzatadi.
+    snapshot_fields = ("sender_organization", "sender_region", "sender_department", "sender_directorate",
+                       "sender_division", "sender_rank", "receiver_region", "receiver_rank")
 
     def get_queryset(self, request):
         # Ro'yxatda biriktirilgan materiallar ID lari ko'rsatiladi: har bir qator uchun alohida so'rov ketmasligi uchun
@@ -394,15 +414,6 @@ class OrderAdmin(admin.ModelAdmin):
         "date_approved", "date_accepted", "date_canceled", "date_rejected", "device_type",
     )
 
-    def get_form(self, request, obj=None, **kwargs):
-        form = super().get_form(request, obj, **kwargs)
-        # Qidiruvli ochiladigan ro'yxat (bo'limlar ko'p bo'lishi mumkin); tegishli adminlarda search_fields bor
-        for name in ORDER_SNAPSHOT_FIELDS:
-            field = form.base_fields[name]
-            field.widget = AutocompleteSelect(Order._meta.get_field(name), self.admin_site)
-            field.widget.choices = field.choices
-        return form
-
     def _warn_given_materials(self, request, order_ids):
         given = OrderMaterial.objects.filter(order_id__in=order_ids, given__gt=0).count()
         if given:
@@ -419,12 +430,6 @@ class OrderAdmin(admin.ModelAdmin):
     def delete_queryset(self, request, queryset):
         self._warn_given_materials(request, list(queryset.values_list("pk", flat=True)))
         super().delete_queryset(request, queryset)
-
-    def save_model(self, request, obj, form, change):
-        for name in ORDER_SNAPSHOT_FIELDS:
-            value = form.cleaned_data.get(name)
-            setattr(obj, f"{name}_id", value.pk if value else None)
-        super().save_model(request, obj, form, change)
 
     STATUS_COLORS = {
         "viewed": "#ffc107",     # sariq — yangi
@@ -485,7 +490,9 @@ class OrderGoalAdmin(admin.ModelAdmin):
 # =========================
 
 @admin.register(Deed)
-class DeedAdmin(admin.ModelAdmin):
+class DeedAdmin(SnapshotAdminMixin, admin.ModelAdmin):
+    # Imzolovchi va vakilning hujjat paytidagi tashkiloti/lavozimi (imzolovchi almashtirilsa o'zi yangilanadi)
+    snapshot_fields = ("sender_organization", "sender_rank", "receiver_organization", "receiver_rank")
     list_select_related = ("organization", "sender", "receiver", "user", "user__region")
     list_per_page = 50
     show_full_result_count = False
@@ -567,7 +574,8 @@ class DeedFilesAdmin(admin.ModelAdmin):
 
 
 @admin.register(DeedConsent)
-class DeedConsentAdmin(admin.ModelAdmin):
+class DeedConsentAdmin(SnapshotAdminMixin, admin.ModelAdmin):
+    snapshot_fields = ("organization", "rank")     # kelishuvchining qo'shilgan paytdagi tashkiloti/lavozimi
     list_select_related = ("deed", "employee")
     list_per_page = 50
     show_full_result_count = False

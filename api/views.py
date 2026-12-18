@@ -1419,6 +1419,7 @@ class OrderViewSet(
     def _base_queryset(self):
         qs = Order.objects.select_related(
             'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
+            'sender_rank', 'receiver_rank',
         ).prefetch_related('materials__material', 'deeds').all()
 
         user = self.request.user
@@ -1475,6 +1476,7 @@ class OrderViewSet(
         # Ro'yxatlar saytdagidek alohida mantiqda (aloqadorlik cheklovidan mustaqil)
         qs = Order.objects.select_related(
             'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
+            'sender_rank', 'receiver_rank',
         ).prefetch_related('materials__material', 'deeds').filter(goal__organization__type="worker")
 
         if role == "sender":
@@ -1528,6 +1530,7 @@ class OrderViewSet(
                     pass
             return Order.objects.select_related(
                 'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
+                'sender_rank', 'receiver_rank',
             ).prefetch_related('materials__material', 'deeds').filter(cond)
         return base
 
@@ -1943,6 +1946,7 @@ class OrderViewSet(
         self._barn_guard(employee)
         qs = Order.objects.select_related(
             'goal', 'goal__organization', 'sender', 'sender__rank', 'receiver', 'receiver__rank', 'user', 'technics',
+            'sender_rank', 'receiver_rank',
         ).prefetch_related('materials__material', 'deeds').filter(goal__organization__type="client")
 
         if role == "barn_sender":
@@ -2583,7 +2587,7 @@ class DeedViewSet(mixins.CreateModelMixin, mixins.RetrieveModelMixin, mixins.Upd
         ).prefetch_related(
             'orders', 'deedfiles_set',
             Prefetch('deedconsent_set', queryset=DeedConsent.objects.select_related(
-                'employee', 'employee__organization', 'employee__rank', 'added_by')),
+                'employee', 'employee__organization', 'employee__rank', 'added_by', 'organization', 'rank')),
         )
         role = (self.request.query_params.get('role') or '').strip()
         if role and me:
@@ -2918,7 +2922,7 @@ class DeedRegistryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
         qs = Deed.objects.select_related("organization", "sender", "receiver", "user").prefetch_related(
             "orders", "deedfiles_set",
             Prefetch("deedconsent_set", queryset=DeedConsent.objects.select_related(
-                "employee", "employee__organization", "employee__rank", "added_by")),
+                "employee", "employee__organization", "employee__rank", "added_by", "organization", "rank")),
         ).order_by("-id")
         qs = scope_deeds(qs, self.request.user)
         if self.action != "list":
@@ -3006,7 +3010,7 @@ class DeedConsentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixin
     def get_queryset(self):
         return DeedConsent.objects.filter(
             deed_id__in=_visible_deeds(self.request.user).values('id')
-        ).select_related('deed', 'employee', 'employee__organization', 'employee__rank', 'added_by').order_by('-id')
+        ).select_related('deed', 'employee', 'employee__organization', 'employee__rank', 'added_by', 'organization', 'rank').order_by('-id')
 
     def perform_destroy(self, instance):
         employee = getattr(self.request.user, "employee", None)

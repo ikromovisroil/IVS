@@ -147,14 +147,17 @@ def _deed_pending_q():
     return waiting & ~rejected
 
 
-def _person(e):
+def _person(e, organization=None, rank=None, at_time=False):
+    """at_time=True: tashkilot/lavozim xodimning hozirgisi emas, berilgan (ariza paytidagi surat) qiymatlar."""
     if not e:
         return None
+    if not at_time:
+        organization, rank = e.organization, e.rank
     return {
         "id": e.id,
         "name": e.full_name,
-        "rank": e.rank.name if e.rank_id else None,
-        "organization": e.organization.name if e.organization_id else None,
+        "rank": rank.name if rank else None,
+        "organization": organization.name if organization else None,
     }
 
 
@@ -224,7 +227,8 @@ class OverviewView(APIView):
         )
 
         recent = (
-            orders.select_related("goal", "sender__organization", "sender__rank", "receiver")
+            orders.select_related("goal", "sender__organization", "sender__rank", "receiver",
+                                  "sender_organization", "sender_rank")
             .order_by("-date_creat")[:6]
         )
         status_display = dict(Order._meta.get_field("status").choices)
@@ -301,7 +305,7 @@ class OverviewView(APIView):
                 {
                     "id": o.id,
                     "goal": o.goal.name if o.goal_id else None,
-                    "sender": _person(o.sender),
+                    "sender": _person(o.sender, o.sender_organization_at, o.sender_rank_at, at_time=True),
                     "receiver": o.receiver.full_name if o.receiver_id else None,
                     "status": o.status,
                     "status_display": status_display.get(o.status, o.status),

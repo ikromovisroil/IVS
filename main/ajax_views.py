@@ -400,7 +400,7 @@ def ajax_akt_materials(request):
                 F("order__sender__father_name"),
                 output_field=CharField(),
             ),
-            rank_name=F("order__sender__rank__name"),
+            rank_name=order_sender_rank_name(),
             s_name=Coalesce(NullIf(F("material_name"), Value("")), F("material__name")),
             s_unit=Coalesce(NullIf(F("unit_name"), Value("")), F("material__unit__name")),
             s_price=Coalesce(F("price"), F("material__price")),
@@ -774,6 +774,10 @@ def ajax_reestr_materials(request):
                 output_field=CharField(),
             ),
 
+            # Ariza paytidagi lavozimlar (xodim keyin ko'chsa/lavozimi o'zgarsa ham eskisi)
+            sender_rank_at=order_sender_rank_name(),
+            receiver_rank_at=order_receiver_rank_name(),
+
             # ✅ Receiver FIO
             receiver_full_name=Concat(
                 Coalesce(F("order__receiver__last_name"), Value("")),
@@ -807,14 +811,14 @@ def ajax_reestr_materials(request):
             "number",
 
             "sender_full_name",
-            "order__sender__rank__name",
+            "sender_rank_at",
             "order__sender_department_id",
             "order__sender_department__name",
             "order__sender_region_id",
             "order__sender_region__name",
 
             "receiver_full_name",
-            "order__receiver__rank__name",
+            "receiver_rank_at",
 
             "owner_full_name",
             "material__employee__rank__name",
@@ -847,12 +851,12 @@ def ajax_reestr_materials(request):
             "total_sum": float(item.get("total_sum") or 0),
 
             "sender": (item.get("sender_full_name") or "").strip(),
-            "sender_rank": item.get("order__sender__rank__name", ""),
+            "sender_rank": item.get("sender_rank_at") or "",
             "department": item.get("order__sender_department__name") or "Bo'lim ko'rsatilmagan",
             "region": item.get("order__sender_region__name") or "Noma'lum hudud",
 
             "receiver": (item.get("receiver_full_name") or "").strip(),
-            "receiver_rank": item.get("order__receiver__rank__name", ""),
+            "receiver_rank": item.get("receiver_rank_at") or "",
 
             "owner": (item.get("owner_full_name") or "").strip(),
             "owner_rank": item.get("material__employee__rank__name") or "",

@@ -183,7 +183,8 @@ def _deed_order(request, pk):
     _require(request, "main.change_order")
     if not employee.organization or employee.organization.type == "client":
         raise PermissionDenied("Sizga ruxsat yo'q")
-    order = get_object_or_404(Order.objects.select_related("sender", "sender__organization", "receiver"), pk=pk)
+    order = get_object_or_404(
+        Order.objects.select_related("sender", "sender__organization", "sender_organization", "receiver"), pk=pk)
     if order.receiver_id != employee.id:
         raise PermissionDenied("Sizga ruxsat yo'q")
     if not order.sender_id:
@@ -207,7 +208,7 @@ class OrderDeedView(APIView):
             "order": {
                 "id": order.id,
                 "sender_name": order.sender.full_name,
-                "organization_name": order.sender.organization.name if order.sender.organization_id else None,
+                "organization_name": org.name if (org := order.sender_organization_at) else None,
             },
             "employees": [
                 {"id": e.id, "full_name": e.full_name, "rank": e.rank.name if e.rank_id else None}
@@ -237,8 +238,9 @@ class OrderDeedView(APIView):
             body = sanitize_deed_body(body)
 
         sender = (
-            Employee.objects.filter(id=sender_id, organization=order.sender.organization).first()
-            if sender_id.isdigit() else None
+            # Imzolovchi — ariza yuborilgan paytdagi muallif tashkilotidan (akt sahifasidagi ro'yxat bilan bir xil)
+            Employee.objects.filter(id=sender_id, organization=order.sender_organization_at).first()
+            if sender_id.isdigit() and order.sender_organization_at else None
         )
         if not sender:
             raise ValidationError({"sender": "Imzolovchi xodim tanlanmadi"})

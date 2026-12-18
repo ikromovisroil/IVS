@@ -43,12 +43,21 @@ def allowed_regions(user):
 
 
 def scope_deeds(qs, user):
-    """Hujjatlar to'plamini imzolovchi / kelishuvchisi xodim tashkilotidan bo'lgan hujjatlar bilan cheklaydi."""
+    """
+    Hujjatlar to'plamini imzolovchi / vakil / kelishuvchisi xodim tashkilotidan bo'lgan hujjatlar bilan cheklaydi.
+    Tashkilot — hujjat paytidagi (surat): xodim keyin boshqa tashkilotga ko'chsa ham eski hujjat eski tashkilotda
+    qoladi. Surati yo'q eski yozuvlar — xodimning hozirgi tashkiloti bo'yicha.
+    """
     if sees_all_organizations(user):
         return qs
     employee = _employee(user)
     if not employee or not employee.organization_id:
         return qs.none()
     org = employee.organization_id
-    consent = DeedConsent.objects.filter(deed_id=OuterRef("pk"), employee__organization_id=org)
-    return qs.filter(Q(sender__organization_id=org) | Q(receiver__organization_id=org) | Exists(consent))
+    consent = DeedConsent.objects.filter(deed_id=OuterRef("pk")).filter(
+        Q(organization_id=org) | Q(organization__isnull=True, employee__organization_id=org))
+    return qs.filter(
+        Q(sender_organization_id=org) | Q(sender_organization__isnull=True, sender__organization_id=org)
+        | Q(receiver_organization_id=org) | Q(receiver_organization__isnull=True, receiver__organization_id=org)
+        | Exists(consent)
+    )

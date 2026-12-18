@@ -24,7 +24,7 @@
     <tbody>
       <tr>
         <td style="border:1px solid #fff;"><strong>Oluvchi tashkilot nomi</strong><br></td>
-        <td style="border:1px solid #fff;"><strong>{{ order.sender.organization.name|default:"" }}</strong></td>
+        <td style="border:1px solid #fff;"><strong>{{ order.sender_organization_at.name|default:"" }}</strong></td>
       </tr>
     </tbody>
   </table>
@@ -36,7 +36,7 @@
     <tbody>
       <tr>
         <td style="border:1px solid #fff;"><strong>Tarkibiy boʼlinma</strong><br></td>
-        <td style="border:1px solid #fff;"><strong>{{ order.sender.department.name|default:"" }}</strong></td>
+        <td style="border:1px solid #fff;"><strong>{{ order.sender_department_at.name|default:"" }}</strong></td>
       </tr>
     </tbody>
   </table>
@@ -119,7 +119,7 @@
     <tbody>
       <tr>
         <td style="border:1px solid #fff;"><strong>Berdi :</strong><br></td>
-        <td style="border:1px solid #fff;"><strong>{{ order.receiver.full_name|default:"" }} {{ order.receiver.rank.name|default:"" }}</strong></td>
+        <td style="border:1px solid #fff;"><strong>{{ order.receiver.full_name|default:"" }} {{ order.receiver_rank_at.name|default:"" }}</strong></td>
       </tr>
     </tbody>
   </table>
@@ -131,7 +131,7 @@
     <tbody>
       <tr>
         <td style="border:1px solid #fff;"><strong>Oldi :</strong><br></td>
-        <td style="border:1px solid #fff;"><strong>{{ order.sender.full_name|default:"" }} {{ order.sender.rank.name|default:"" }}</strong></td>
+        <td style="border:1px solid #fff;"><strong>{{ order.sender.full_name|default:"" }} {{ order.sender_rank_at.name|default:"" }}</strong></td>
       </tr>
     </tbody>
   </table>

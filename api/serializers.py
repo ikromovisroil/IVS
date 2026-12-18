@@ -544,8 +544,9 @@ class OrderSerializer(serializers.ModelSerializer):
     goal_organization_name = serializers.CharField(source='goal.organization.name', read_only=True)
     sender_name = serializers.CharField(source='sender.full_name', read_only=True)
     receiver_name = serializers.CharField(source='receiver.full_name', read_only=True)
-    sender_rank = serializers.CharField(source='sender.rank.name', read_only=True, default=None)
-    receiver_rank = serializers.CharField(source='receiver.rank.name', read_only=True, default=None)
+    # Ariza paytidagi lavozim (xodim keyin ko'chsa/lavozimi o'zgarsa ham eskisi)
+    sender_rank = serializers.CharField(source='sender_rank_at.name', read_only=True, default=None)
+    receiver_rank = serializers.CharField(source='receiver_rank_at.name', read_only=True, default=None)
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     technics_name = serializers.CharField(source='technics.name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
@@ -685,8 +686,9 @@ class MaterialUserSerializer(serializers.ModelSerializer):
 
 class DeedConsentSerializer(serializers.ModelSerializer):
     employee_name = serializers.CharField(source='employee.full_name', read_only=True)
-    employee_organization = serializers.CharField(source='employee.organization.name', read_only=True)
-    employee_rank = serializers.CharField(source='employee.rank.name', read_only=True)
+    # Kelishuvchi qo'shilgan paytdagi tashkilot va lavozim
+    employee_organization = serializers.CharField(source='organization_at.name', read_only=True, default=None)
+    employee_rank = serializers.CharField(source='rank_at.name', read_only=True, default=None)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     added_by_name = serializers.CharField(source='added_by.full_name', read_only=True, default=None)
     # Joriy foydalanuvchi shu kelishuvchini olib tashlay oladimi (yaratuvchi yoki o'zi qo'shgan)
