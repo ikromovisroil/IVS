@@ -80,7 +80,7 @@ class TechnicsExportView(_ExportBase):
         ws.title = "Technics"
         ws.append([
             "Tashkilot", "Departament", "Boshqarma", "Bo'lim", "F.I.O",
-            "Group", "Category", "Name", "Parametr", "I/N", "S/N", "Mac",
+            "Group", "Category", "Name", "Parametr", "I/N", "S/N", "Mac", "Joylashuvi",
             "Status", "Manitor Name", "Manitor S/N",
         ])
         for t in qs.order_by("-id"):
@@ -94,7 +94,7 @@ class TechnicsExportView(_ExportBase):
                 emp.full_name if emp else "",
                 t.group.name if t.group_id else "",
                 t.category.name if t.category_id else "",
-                t.name or "", t.parametr or "", t.inventory or "", t.serial or "", t.mac or "",
+                t.name or "", t.parametr or "", t.inventory or "", t.serial or "", t.mac or "", t.address or "",
                 t.get_status_display(),
                 monitor.name if monitor else "", monitor.serial if monitor else "",
             ])
