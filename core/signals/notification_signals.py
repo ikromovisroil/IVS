@@ -32,6 +32,11 @@ def close_deed_notifications(tags, employee_id=None):
     return qs.update(is_read=True, date_read=timezone.now())
 
 
+def _deed_tags(deed_id):
+    """Hujjatning barcha bildirishnoma teglari: imzolovchi, vakil, kelishuvchilar."""
+    return [f"deed-sender-{deed_id}", f"deed-receiver-{deed_id}", f"deed-watcher-{deed_id}"]
+
+
 @receiver(post_save, sender=Deed)
 def deed_signer_answered(sender, instance, created, **kwargs):
     """Imzolovchi hujjatni imzolasa/rad etsa — "imzolashga yuborildi" bildirishnomasi o'chadi (sahifaga kirmasdan ham).
@@ -40,14 +45,16 @@ def deed_signer_answered(sender, instance, created, **kwargs):
         return
     if instance.status_sender != "viewed" and instance.sender_id:
         close_deed_notifications([f"deed-sender-{instance.pk}"], instance.sender_id)
+    if instance.status_receiver != "viewed" and instance.receiver_id:
+        close_deed_notifications([f"deed-receiver-{instance.pk}"], instance.receiver_id)
     if "rejected" in (instance.status_sender, instance.status_receiver):
-        close_deed_notifications([f"deed-sender-{instance.pk}", f"deed-watcher-{instance.pk}"])
+        close_deed_notifications(_deed_tags(instance.pk))
 
 
 @receiver(post_delete, sender=Deed)
 def deed_removed(sender, instance, **kwargs):
     """Hujjat o'chirilsa — undagi "imzolashga/kelishishga yuborildi" bildirishnomalari o'qilgan bo'ladi."""
-    close_deed_notifications([f"deed-sender-{instance.pk}", f"deed-watcher-{instance.pk}"])
+    close_deed_notifications(_deed_tags(instance.pk))
 
 
 @receiver(post_save, sender=DeedConsent)

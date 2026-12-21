@@ -31,7 +31,7 @@ _TAG_PATTERNS = [
     (re.compile(r"^order-new-(\d+)$"), "order_new", ("order_id",)),
     (re.compile(r"^order-status-(\d+)-(\w+)$"), "order_status", ("order_id", "status")),
     (re.compile(r"^order-assign-(\d+)$"), "order_assign", ("order_id",)),
-    (re.compile(r"^deed-sender-(\d+)$"), "deed_sign", ("deed_id",)),
+    (re.compile(r"^deed-(?:sender|receiver)-(\d+)$"), "deed_sign", ("deed_id",)),   # imzolovchi va vakil
     (re.compile(r"^deed-watcher-(\d+)$"), "deed_agree", ("deed_id",)),
     (re.compile(r"^chat-ai-(\d+)$"), "chat", ("conversation_id",)),
     (re.compile(r"^chat-(\d+)$"), "chat", ("conversation_id",)),

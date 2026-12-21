@@ -338,6 +338,43 @@ class ReportsApiTests(TestCase):
             approve_as_signer(deed.id, self.boss, "sender")
         self.assertEqual(ctx.exception.code, "NOT_SENT")
 
+    def test_svod_agreements_from_selected_organization_are_saved(self):
+        """Svod formasida tanlangan tashkilot xodimi ham kelishuvchi bo'ladi (avval jimgina tushib qolardi)."""
+        client_agreer = make_emp(self.client_org, self.region, last="Vazirlik")
+        stranger = make_emp(Organization.objects.create(name="Begona", type="client"), self.region, last="Begona")
+        self.login(self.worker)
+        body = base64.b64encode("<div>Svod</div>".encode()).decode()
+        data = {"organizations[]": [self.client_org.id], "sender": self.boss.id, "body_encoded": body}
+        res = self.client.post(f"{URL}svod/submit/", {**data, "agreements[]": [stranger.id]})
+        self.assertEqual(res.status_code, 400, res.content)
+        self.assertFalse(Deed.objects.exists())
+
+        res = self.client.post(f"{URL}svod/submit/", {**data, "agreements[]": [client_agreer.id]})
+        self.assertEqual(res.status_code, 201, res.content)
+        deed = Deed.objects.get()
+        self.assertEqual(list(deed.deedconsent_set.values_list("employee_id", flat=True)), [client_agreer.id])
+        self.assertFalse(deed.sender_sent)
+
+    def test_akt_auto_consents_keep_order_time_organization(self):
+        """Akt: ariza muallifi kelishuvchi bo'lib ariza paytidagi tashkiloti bilan yoziladi (keyin ko'chgan bo'lsa ham)."""
+        signer = make_emp(self.client_org, self.region, last="Imzolovchi")
+        author = self.client_user
+        new_org = Organization.objects.create(name="Yangi joy", type="client")
+        author.organization = new_org
+        author.save()
+        from main.models import MaterialUser
+        MaterialUser.objects.create(sender=self.worker).receiver.add(self.worker)   # materiallar egasi — o'zi
+        self.login(self.worker)
+        day = timezone.localdate()
+        res = self.client.post(f"{URL}akt/submit/", {
+            "organization": self.client_org.id, "region": self.region.id, "sender": signer.id,
+            "date1": (day - timedelta(days=3)).isoformat(), "date2": day.isoformat(),
+            "body_encoded": base64.b64encode("<div>Akt</div>".encode()).decode(),
+        })
+        self.assertEqual(res.status_code, 201, res.content)
+        consent = Deed.objects.get(status="act").deedconsent_set.get(employee=author)
+        self.assertEqual(consent.organization_id, self.client_org.id)
+
     def test_send_to_each_signer_separately(self):
         """Har bir imzolovchiga alohida yuboriladi: birinchisiga yuborilsa ikkinchisi hali ko'rmaydi."""
         deed = Deed.objects.create(status="document", sender=self.boss, receiver=self.client_user, user=self.worker,

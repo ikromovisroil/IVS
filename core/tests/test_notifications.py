@@ -21,7 +21,7 @@ class RecordTests(TestCase):
     def test_kind_from_tag(self):
         cases = {
             "order-status-5-finished": "order", "order-new-3": "order", "deed-sender-2": "deed",
-            "deed-watcher-2": "deed", "meeting-reminder-9": "meeting", "chat-7": "chat", "chat-ai-7": "chat",
+            "deed-watcher-2": "deed", "deed-receiver-2": "deed", "meeting-reminder-9": "meeting", "chat-7": "chat", "chat-ai-7": "chat",
             "": "system", "boshqa-narsa": "system",
         }
         for tag, kind in cases.items():
@@ -272,6 +272,18 @@ class DeedNotificationClosingTests(TestCase):
         self.deed.status_sender = "rejected"
         self.deed.save(update_fields=["status_sender"])
         self.assertEqual((self.unread(self.signer), self.unread(self.agreer)), (0, 0))
+
+    def test_receiver_notification_closes_when_receiver_answers(self):
+        _, rep = make_employee(self.signer.organization, self.signer.region)
+        self.deed.receiver = rep
+        self.deed.save(update_fields=["receiver"])
+        record(rep, "Hujjat imzolashga yuborildi", tag=f"deed-receiver-{self.deed.pk}")
+        self.deed.status_sender = "approved"
+        self.deed.save(update_fields=["status_sender"])
+        self.assertEqual(self.unread(rep), 1)
+        self.deed.status_receiver = "approved"
+        self.deed.save(update_fields=["status_receiver"])
+        self.assertEqual(self.unread(rep), 0)
 
 
 class OrderMeetingNotificationClosingTests(TestCase):

@@ -657,13 +657,22 @@ def akt_post(request):
 
     order_ids = set(auto_qs.exclude(order__isnull=True).values_list("order_id", flat=True).distinct())
 
-    orders_qs = Order.objects.filter(id__in=order_ids).select_related("sender", "receiver")
+    orders_qs = Order.objects.filter(id__in=order_ids).select_related("sender", "receiver").order_by("date_creat", "id")
 
     sender_ids = set(orders_qs.exclude(sender__isnull=True).values_list("sender_id", flat=True))
     receiver_ids = set(orders_qs.exclude(receiver__isnull=True).values_list("receiver_id", flat=True))
 
     auto_agreement_ids = (sender_ids | receiver_ids)
     auto_agreement_ids.discard(sender.id)
+
+    # Kelishuvchilarning ARIZA paytidagi tashkiloti/lavozimi (oxirgi arizasi bo'yicha) — keyin ko'chgan bo'lsa ham
+    consent_snap = {}
+    for o in orders_qs:
+        if o.receiver_id:
+            consent_snap[o.receiver_id] = (o.receiver.organization_id, o.receiver_rank_id if o.receiver_region_id
+                                           else o.receiver.rank_id)
+        if o.sender_id and o.has_sender_snapshot:
+            consent_snap[o.sender_id] = (o.sender_organization_id, o.sender_rank_id)
 
     try:
         with transaction.atomic():
@@ -684,10 +693,11 @@ def akt_post(request):
                 if auto_agreement_ids else Employee.objects.none()
             )
             if auto_agreement_ids:
-                objs = [
-                    DeedConsent(deed=deed, employee=e, status="approved")
-                    for e in emps
-                ]
+                objs = []
+                for e in emps:
+                    org_id, rank_id = consent_snap.get(e.id, (None, None))
+                    objs.append(DeedConsent(deed=deed, employee=e, status="approved",
+                                            organization_id=org_id, rank_id=rank_id))
                 DeedConsent.objects.bulk_create(objs, ignore_conflicts=True)
 
             _save_deed_pdf(deed)
@@ -749,6 +759,20 @@ def svod_post(request):
     raw_ids = list({int(x) for x in agreements if (x or "").strip().isdigit()})
     raw_ids = [i for i in raw_ids if i != sender.id]
 
+    # Kelishuvchilar — formadagi ro'yxat bilan BIR XIL (ajax_agreements_employees: tanlangan tashkilot(lar) va o'z
+    # tashkiloti xodimlari) + ATM rahbariyati. Ro'yxatdan tashqari xodim jimgina tushib qolmaydi — xato.
+    agree_org_ids = set(Organization.group_ids(employee.organization_id))
+    for oid in org_ids:
+        agree_org_ids.update(Organization.group_ids(oid))
+    emps = list(
+        Employee.objects.filter(
+            Q(id__in=raw_ids) & (Q(department_id=283) | Q(organization_id=4) | Q(organization_id__in=agree_org_ids))
+        ).only("id")
+    ) if raw_ids else []
+    if len(emps) != len(raw_ids):
+        messages.error(request, "Tanlangan kelishuvchilardan ba'zilari bu hujjatga qo'shib bo'lmaydi. Qayta tanlang")
+        return redirect("svod_get")
+
     # Deed.organization — bitta FK. Bir nechta tashkilot tanlanganda
     # birinchisini asosiy tashkilot sifatida yozamiz; barcha tashkilotlar
     # hujjat matnida (body) allaqachon ko'rinadi.
@@ -765,12 +789,6 @@ def svod_post(request):
                 status='svod',
             )
 
-            emps = (
-                Employee.objects.filter(
-                    Q(id__in=raw_ids) & (Q(department_id=283) | Q(organization_id=4))
-                ).only("id")
-                if raw_ids else Employee.objects.none()
-            )
             if raw_ids:
                 objs = [DeedConsent(deed=deed, employee=e, status="viewed") for e in emps]
                 DeedConsent.objects.bulk_create(objs, ignore_conflicts=True)
@@ -835,6 +853,14 @@ def reest_post(request):
     raw_ids = list({int(x) for x in agreements if (x or "").strip().isdigit()})
     raw_ids = [i for i in raw_ids if i != sender.id]
 
+    # Kelishuvchilar — o'z tashkiloti xodimlari (formadagi ro'yxat bilan bir xil); boshqasi jimgina tushib qolmaydi
+    emps = list(
+        Employee.objects.filter(id__in=raw_ids, organization_id__in=own_org_ids).only("id")
+    ) if raw_ids else []
+    if len(emps) != len(raw_ids):
+        messages.error(request, "Tanlangan kelishuvchilardan ba'zilari bu hujjatga qo'shib bo'lmaydi. Qayta tanlang")
+        return redirect("reestr_get")
+
     try:
         with transaction.atomic():
             deed = Deed.objects.create(
@@ -846,12 +872,6 @@ def reest_post(request):
                 status='reestr',
             )
 
-            emps = (
-                Employee.objects.filter(
-                    id__in=raw_ids, organization_id__in=own_org_ids
-                ).only("id")
-                if raw_ids else Employee.objects.none()
-            )
             if raw_ids:
                 objs = [DeedConsent(deed=deed, employee=e, status="viewed") for e in emps]
                 DeedConsent.objects.bulk_create(objs, ignore_conflicts=True)
