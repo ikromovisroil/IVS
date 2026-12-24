@@ -26,6 +26,54 @@
   color: var(--text-sub-600);
 }
 
+/* "Texnikalarim": jami va kategoriyalar bo'yicha sonlar — .aui-stats kartasidek, lekin ustunlar soni erkin */
+.ivs-my-stats {
+  margin-bottom: 24px;
+  padding: 16px 0;
+  border: 1px solid var(--stroke-soft-200);
+  border-radius: 16px;
+  background: var(--bg-white-0);
+  box-shadow: var(--shadow-regular-xs);
+}
+
+.ivs-my-stats > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  row-gap: 20px;
+  overflow: hidden;
+}
+
+/* Har qatorning birinchi katagidagi chiziq chetda yashirinadi (-1px + overflow) */
+.ivs-my-stats > div > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  margin-left: -1px;
+  padding: 0 20px;
+  border-left: 1px solid var(--stroke-soft-200);
+}
+
+.ivs-my-stats .ivs-stat-label {
+  overflow-wrap: anywhere;
+}
+
+.ivs-my-stats > div > :nth-child(5n + 2) {
+  --vv-stat: linear-gradient(135deg, #12b76a, #18c9a0);
+}
+
+.ivs-my-stats > div > :nth-child(5n + 3) {
+  --vv-stat: linear-gradient(135deg, #18b8f0, #2f6bff);
+}
+
+.ivs-my-stats > div > :nth-child(5n + 4) {
+  --vv-stat: linear-gradient(135deg, #ff8a3d, #ffb020);
+}
+
+.ivs-my-stats > div > :nth-child(5n + 5) {
+  --vv-stat: linear-gradient(135deg, #a855f7, #ec4899);
+}
+
 .ivs-filter {
   flex: 1 1 160px;
   min-width: 0;

@@ -8,9 +8,9 @@ import DataState from '../../components/DataState'
 import { api } from '../../api/client'
 import { useMe } from '../../auth/me'
 import { useT } from '../../i18n'
-import { avatarColor, initials } from '../../lib/format'
+import { avatarColor, formatNumber, initials } from '../../lib/format'
 import { useUrlFilters } from '../../lib/useUrlFilters'
-import type { MyTechnics, TechnicsRow } from './api'
+import type { CategoryCount, MyTechnics, TechnicsRow } from './api'
 import { SPA } from './api'
 import { StatusTag } from './TechnicsDetail'
 import './technics.css'
@@ -22,6 +22,32 @@ type Row =
   | { kind: 'tex'; id: string; n: number; tex: TechnicsRow; first: boolean }
   | { kind: 'head'; id: string }
   | { kind: 'emp'; id: string; n: number; emp: MyTechnics['employees_without_technics'][number] }
+
+/** Jami texnika va har bir kategoriyadan nechta. Monitor kabi qo'shimcha qurilmalar jamiga kirmaydi. */
+function MyStats({ stats }: { stats: MyTechnics['stats'] }) {
+  const t = useT()
+  const tile = (key: string, label: string, count: number, note: string) => (
+    <div key={key}>
+      <div className="ivs-stat-label">{label}</div>
+      <div className="ivs-stat-value">
+        {formatNumber(count)}
+        <small>{note}</small>
+      </div>
+    </div>
+  )
+  const byCategory = (prefix: string, items: CategoryCount[], note: string) =>
+    items.map((c) => tile(`${prefix}${c.name ?? ''}`, c.name || t('Kategoriyasiz'), c.count, note))
+
+  return (
+    <div className="ivs-my-stats">
+      <div>
+        {tile('total', t('Jami texnika'), stats.total, t('dona'))}
+        {byCategory('c', stats.categories, t('dona'))}
+        {byCategory('d', stats.devices, t("qo'shimcha qurilma"))}
+      </div>
+    </div>
+  )
+}
 
 /** "Texnikalarim" (main/views.py:technics_get): o'z texnikalari, boss_employee bo'lsa bo'limdagi barcha texnikalar. */
 export default function MyTechnicsPage() {
@@ -143,6 +169,7 @@ export default function MyTechnicsPage() {
       subtitle={data.data?.is_boss ? "Bo'limingizdagi texnikalar va ularning egalari." : me.employee?.full_name || 'Sizga biriktirilgan texnikalar.'}
     >
       <DataState isPending={data.isPending} isFetching={data.isFetching} error={data.error} empty={rows.length === 0} emptyText="Sizga texnika biriktirilmagan" emptyDescription="Ombor sizga texnika biriktirganda u shu yerda ko‘rinadi." emptyIcon="ri-macbook-line">
+        {!!data.data?.stats.total && <MyStats stats={data.data.stats} />}
         <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={64} minWidth={860} caption={t('Texnikalarim')} />
         {pageCount > 1 && (
           <div className="ivs-pager">

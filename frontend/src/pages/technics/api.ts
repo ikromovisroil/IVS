@@ -91,9 +91,17 @@ export interface TechnicsService {
   acts: { id: number; type: string; code: string | null; file: string; signed: boolean }[]
 }
 
+/** Kategoriya bo'yicha soni (name null — kategoriyasi ko'rsatilmagan) */
+export interface CategoryCount {
+  name: string | null
+  count: number
+}
+
 export interface MyTechnics {
   count: number
   is_boss: boolean
+  /** Barcha sahifalar bo'yicha: jami, texnika va qo'shimcha qurilma kategoriyalari */
+  stats: { total: number; categories: CategoryCount[]; devices: CategoryCount[] }
   results: TechnicsRow[]
   employees_without_technics: { id: number; full_name: string; rank_name: string | null }[]
 }

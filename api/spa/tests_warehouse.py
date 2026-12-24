@@ -152,6 +152,22 @@ class WarehouseSpaTests(TestCase):
         self.assertIn(boss.id, without)
         self.assertNotIn(self.owner.id, without)
 
+    def test_mine_stats(self):
+        boss_user, _ = make_employee(self.org, self.region, department=self.dep, perms=["main.boss_employee"], last="Boss")
+        Technics.objects.filter(pk__in=[self.t2.pk, self.t3.pk, self.t5.pk]).update(department=self.dep)   # t5 — o'chirilgan
+        Structure.objects.create(name="LG", category=self.s1.category, technics=self.t1)
+        Structure.objects.create(name="Eski", category=self.s1.category, technics=self.t1, is_active=False)
+        Structure.objects.create(name="Kategoriyasiz", technics=self.t2)
+        s = self.api(boss_user).get(f"{BASE}/technics/mine/").data["stats"]
+        self.assertEqual(s["total"], 3)
+        self.assertEqual(s["categories"], [{"name": "Noutbuk", "count": 2}, {"name": "Printer", "count": 1}])
+        self.assertEqual(s["devices"], [{"name": "Monitor", "count": 2}, {"name": None, "count": 1}])
+
+        # Oddiy xodim — faqat o'ziniki
+        s = self.api(self.owner_user).get(f"{BASE}/technics/mine/").data["stats"]
+        self.assertEqual((s["total"], s["categories"]), (1, [{"name": "Noutbuk", "count": 1}]))
+        self.assertEqual(self.api(self.plain_user).get(f"{BASE}/technics/mine/").data["stats"]["total"], 0)
+
     # ── qo'shimcha qurilmalar ──
 
     def test_structures_list(self):

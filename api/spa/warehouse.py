@@ -15,7 +15,7 @@ give, service, report). Bu yerda faqat yetishmaganlari:
 * technics/<id>/card/      — QR kod sahifasi (main/views.py:technics_detail) ma'lumotlari: har qanday kirgan xodim.
 * technics/<id>/history/   — xizmat tarixi: shu texnika bo'yicha bajarilgan arizalar, yopilgan materiallar va aktlar.
 * technics/mine/           — "Texnikalarim" (main/views.py:technics_get): o'ziniki yoki boss_employee bo'lsa
-                             bo'limdagi texnikalar va texnikasi yo'q xodimlar.
+                             bo'limdagi texnikalar, ularning statistikasi va texnikasi yo'q xodimlar.
 * structures/stats/ — shu filtrlar bo'yicha holatlar soni.
 * structures/, structures/<id>/ — extra_tex ro'yxati: StructureViewSet bilan bir xil, biriktirilgan texnika egasi bilan.
 * employees/               — biriktirish oynasidagi xodimlar (main/ajax_views.py:ajax_employees_org).
@@ -169,6 +169,12 @@ def _with_devices(qs):
             to_attr="active_structures",
         )
     )
+
+
+def _category_counts(qs):
+    """[{name, count}] — ko'pi oldin; kategoriyasi yo'qlari name=None."""
+    rows = qs.order_by().values("category__name").annotate(n=Count("id")).order_by("-n", "category__name")
+    return [{"name": r["category__name"], "count": r["n"]} for r in rows]
 
 
 class SpaTechnicsViewSet(TechnicsViewSet):
@@ -330,6 +336,12 @@ class SpaTechnicsViewSet(TechnicsViewSet):
         return Response({
             "count": page.paginator.count,
             "is_boss": is_boss,
+            # Barcha sahifalar bo'yicha (faqat ko'rinib turgani emas)
+            "stats": {
+                "total": page.paginator.count,
+                "categories": _category_counts(base_qs),
+                "devices": _category_counts(Structure.objects.filter(technics__in=base_qs, is_active=True)),
+            },
             "results": SpaTechnicsSerializer(page.object_list, many=True, context={"request": request}).data,
             "employees_without_technics": without,
         })
