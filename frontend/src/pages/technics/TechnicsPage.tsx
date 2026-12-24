@@ -318,6 +318,7 @@ export default function TechnicsPage() {
           icon="ri-cpu-line"
           title="Texnika tafsiloti"
           subtitle={current.name}
+          width={960}
           footer={
             <>
               <Button variant="stroke" size="lg" icon="ri-history-line" onClick={() => setActive({ row: current, dialog: 'history', back: true })}>

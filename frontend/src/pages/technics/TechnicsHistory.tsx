@@ -96,6 +96,7 @@ export default function HistoryDialog({ item, onClose }: { item: { id: number; n
       onClose={onClose}
       icon="ri-history-line"
       title="Xizmat tarixi"
+      width={960}
       subtitle={count ? `${item.name} · ${t('{n} ta xizmat', { n: count })}` : item.name}
       footer={
         <Button size="lg" onClick={onClose}>
