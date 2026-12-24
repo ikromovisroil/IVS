@@ -13,6 +13,7 @@ give, service, report). Bu yerda faqat yetishmaganlari:
 * technics/stats/          — shu filtrlar bo'yicha holatlar soni.
 * technics/<id>/           — bitta uskuna (xuddi shu maydonlar).
 * technics/<id>/card/      — QR kod sahifasi (main/views.py:technics_detail) ma'lumotlari: har qanday kirgan xodim.
+* technics/<id>/history/   — xizmat tarixi: shu texnika bo'yicha bajarilgan arizalar, yopilgan materiallar va aktlar.
 * technics/mine/           — "Texnikalarim" (main/views.py:technics_get): o'ziniki yoki boss_employee bo'lsa
                              bo'limdagi texnikalar va texnikasi yo'q xodimlar.
 * structures/stats/ — shu filtrlar bo'yicha holatlar soni.
@@ -46,6 +47,7 @@ from rest_framework.response import Response
 from rest_framework.routers import SimpleRouter
 from rest_framework.views import APIView
 
+from api.material_report import acts_by_order
 from api.permissions import StructurePermission, TechnicsPermission
 from api.serializers import StructureSerializer, TechnicsSerializer
 from api.spa.material_import import MaterialImportOptionsView, MaterialImportTemplateView, MaterialImportView
@@ -53,7 +55,7 @@ from api.spa.people import _MemoryMessages
 from api.views import MaterialViewSet, StructureViewSet, TechnicsViewSet
 from main import ajax_views
 from main import views as legacy
-from main.models import Employee, MaterialCategory, MaterialMovement, Structure, Technics
+from main.models import Employee, MaterialCategory, MaterialMovement, Order, OrderMaterial, Structure, Technics
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +135,7 @@ class _TechnicsPerm(permissions.BasePermission):
     def has_permission(self, request, view):
         if view.action in ("card", "mine"):
             return bool(request.user and request.user.is_authenticated)
-        if view.action == "stats":
+        if view.action in ("stats", "history"):
             return bool(request.user and request.user.is_authenticated and request.user.has_perm("main.view_technics"))
         return TechnicsPermission().has_permission(request, view)
 
@@ -240,6 +242,47 @@ class SpaTechnicsViewSet(TechnicsViewSet):
         """main/views.py:technics_detail (QR kod sahifasi) — faol uskunaning asosiy ma'lumotlari."""
         tex = get_object_or_404(_with_devices(Technics.objects.select_related("category", "employee")), pk=pk, is_active=True)
         return Response(technics_card(tex))
+
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        """Xizmat tarixi: bajarilgan arizalar (yangisi tepada). Doira — tafsilot oynasi bilan bir xil."""
+        self.action = "retrieve"    # TechnicsViewSet.get_queryset: Liable kategoriyalari ham hisobga olinadi
+        tex = self.get_object()
+        qs = (
+            Order.objects.filter(technics=tex, status__in=("finished", "approved", "accepted"))
+            .select_related("goal", "sender", "sender__rank", "sender_rank", "receiver", "receiver__rank", "receiver_rank")
+            .prefetch_related(Prefetch("materials", queryset=OrderMaterial.objects.select_related("material__unit").order_by("id")))
+            .order_by(F("date_finished").desc(nulls_last=True), "-id")
+        )
+        page = Paginator(qs, 10).get_page(request.query_params.get("page", 1))
+        orders = list(page.object_list)
+        acts = acts_by_order([o.id for o in orders])
+
+        def person(e, rank):
+            return {"name": e.full_name, "rank": rank.name if rank else None} if e else None
+
+        def materials(o):
+            rows = [(m, m.number if m.given is None else m.given) for m in o.materials.all()]
+            return [{"id": m.id, "name": m.display_name, "code": m.display_code, "unit": m.display_unit, "number": n}
+                    for m, n in rows if n]
+
+        return Response({
+            "count": page.paginator.count,
+            "results": [{
+                "id": o.id,
+                "goal": o.goal.name if o.goal_id else None,
+                "status": o.status,
+                "status_display": o.get_status_display(),
+                "sender": person(o.sender, o.sender_rank_at),
+                "receiver": person(o.receiver, o.receiver_rank_at),
+                "message_sender": o.message_sender,
+                "message_receiver": o.message_receiver,
+                "date_creat": o.date_creat,
+                "date_finished": o.date_finished,
+                "materials": materials(o),
+                "acts": acts.get(o.id, []),
+            } for o in orders],
+        })
 
     @action(detail=False, methods=["get"])
     def mine(self, request):

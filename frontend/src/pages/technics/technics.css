@@ -180,6 +180,18 @@
   margin-bottom: 4px;
 }
 
+/* Xizmat tarixi */
+.ivs-history-acts {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.ivs-history-text {
+  white-space: pre-line;
+}
+
 .ivs-qr {
   display: inline-flex;
   flex-direction: column;

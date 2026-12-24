@@ -57,6 +57,27 @@ export interface TechnicsCard {
   extra_devices: ExtraDevice[]
 }
 
+interface HistoryPerson {
+  name: string
+  rank: string | null
+}
+
+/** Xizmat tarixi: shu texnika bo'yicha bajarilgan ariza (technics/<id>/history/) */
+export interface TechnicsService {
+  id: number
+  goal: string | null
+  status: string
+  status_display: string
+  sender: HistoryPerson | null
+  receiver: HistoryPerson | null
+  message_sender: string | null
+  message_receiver: string | null
+  date_creat: string
+  date_finished: string | null
+  materials: { id: number; name: string; code: string; unit: string; number: number }[]
+  acts: { id: number; type: string; code: string | null; file: string; signed: boolean }[]
+}
+
 export interface MyTechnics {
   count: number
   is_boss: boolean

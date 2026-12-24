@@ -6,8 +6,8 @@ from decimal import Decimal
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from main.models import (Category, Group, Liable, Material, MaterialCategory, MaterialMovement, Structure, StructureCategory, Technics,
-                         Unit)
+from main.models import (Category, Deed, Group, Liable, Material, MaterialCategory, MaterialMovement, Order, OrderMaterial,
+                         Structure, StructureCategory, Technics, Unit)
 from main.testing import grant, make_department, make_employee, make_org, make_region
 
 BASE = "/api/v1/spa/warehouse"
@@ -65,6 +65,34 @@ class WarehouseSpaTests(TestCase):
         row = next(x for x in r.data["results"] if x["id"] == self.t1.id)
         self.assertEqual(row["extra_devices"][0]["category_name"], "Monitor")
         self.assertEqual(row["employee_name"], self.owner.full_name)
+
+    def test_service_history(self):
+        """Texnikaning xizmat tarixi: bajarilgan arizalar, material, kim bergan/yopgan va akt; bekor qilingani — yo'q."""
+        org = self.org
+        mat = Material.objects.create(name="DDR4 8GB", organization=org, employee=self.viewer, number=5, price=10)
+        done = Order.objects.create(technics=self.t1, sender=self.owner, receiver=self.plain, status="finished",
+                                    message_sender="Sekin ishlayapti")
+        OrderMaterial.objects.create(order=done, material=mat, number=2)
+        OrderMaterial.objects.create(order=done, material=mat, number=3, given=0)     # berilmagan — chiqmaydi
+        Order.objects.create(technics=self.t1, sender=self.owner, status="canceled")
+        Order.objects.create(technics=self.t1, sender=self.owner, status="process", receiver=self.plain)
+        Order.objects.create(technics=self.t2, sender=self.owner, status="finished", receiver=self.plain)
+        for state in ("approved", "rejected"):
+            Deed.objects.create(status="act", sender=self.owner, status_sender=state, file="deed/a.pdf").orders.add(done)
+
+        r = self.api(self.viewer_user).get(f"{BASE}/technics/{self.t1.id}/history/")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual([x["id"] for x in r.data["results"]], [done.id])
+        row = r.data["results"][0]
+        self.assertEqual((row["sender"]["name"], row["receiver"]["name"]), (self.owner.full_name, self.plain.full_name))
+        self.assertEqual([(m["name"], m["number"]) for m in row["materials"]], [("DDR4 8GB", 2)])
+        self.assertEqual([a["signed"] for a in row["acts"]], [True])
+        self.assertIsNotNone(row["date_finished"])
+
+        # Doira: boshqa tashkilot, begona kategoriya — 404; view_technics yo'q — 403
+        for tex in (self.t3, self.t4, self.t5):
+            self.assertEqual(self.api(self.viewer_user).get(f"{BASE}/technics/{tex.id}/history/").status_code, 404)
+        self.assertEqual(self.api(self.owner_user).get(f"{BASE}/technics/{self.t1.id}/history/").status_code, 403)
 
     def test_list_includes_employees_without_technics(self):
         r = self.api(self.viewer_user).get(f"{BASE}/technics/")

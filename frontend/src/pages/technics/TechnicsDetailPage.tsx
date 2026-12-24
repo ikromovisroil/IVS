@@ -13,10 +13,11 @@ import type { TechnicsCard, TechnicsRow } from './api'
 import { SPA } from './api'
 import { AssignDialog, AttachDeviceDialog, DetachDeviceDialog } from './TechnicsDialogs'
 import TechnicsDetail, { TechnicsCardView } from './TechnicsDetail'
+import HistoryDialog from './TechnicsHistory'
 import TechnicsForm from './TechnicsForm'
 import './technics.css'
 
-type Dialog = 'edit' | 'assign' | 'attach' | 'detach' | 'delete'
+type Dialog = 'history' | 'edit' | 'assign' | 'attach' | 'detach' | 'delete'
 
 /**
  * /technics/:id — uskuna sahifasi. Ko'rish doirasidagi uskuna to'liq ma'lumot va amallar bilan,
@@ -71,34 +72,35 @@ export default function TechnicsDetailPage() {
     >
       {item ? (
         <>
-          {(can(me, 'main.change_technics') || can(me, 'main.delete_technics')) && (
-            <div className="aui-toolbar">
-              {can(me, 'main.change_technics') && (
-                <>
-                  <Button variant="stroke" icon="ri-pencil-line" onClick={() => setDialog('edit')}>
-                    {t('Tahrirlash')}
-                  </Button>
-                  <Button variant="stroke" icon="ri-attachment-2" onClick={() => setDialog('assign')}>
-                    {t('Biriktirish#ombor')}
-                  </Button>
-                  <Button variant="stroke" icon="ri-pushpin-line" onClick={() => setDialog('attach')}>
-                    {t('Qurilmani biriktirish')}
-                  </Button>
-                  {item.extra_devices.length > 0 && (
-                    <Button variant="stroke" icon="ri-close-circle-line" onClick={() => setDialog('detach')}>
-                      {t('Qurilmani bekor qilish')}
-                    </Button>
-                  )}
-                </>
-              )}
-              <span className="aui-toolbar-grow" />
-              {can(me, 'main.delete_technics') && (
-                <Button variant="error-lighter" icon="ri-delete-bin-line" onClick={() => setDialog('delete')}>
-                  {t("O'chirish")}
+          <div className="aui-toolbar">
+            <Button variant="stroke" icon="ri-history-line" onClick={() => setDialog('history')}>
+              {t('Xizmat tarixi')}
+            </Button>
+            {can(me, 'main.change_technics') && (
+              <>
+                <Button variant="stroke" icon="ri-pencil-line" onClick={() => setDialog('edit')}>
+                  {t('Tahrirlash')}
                 </Button>
-              )}
-            </div>
-          )}
+                <Button variant="stroke" icon="ri-attachment-2" onClick={() => setDialog('assign')}>
+                  {t('Biriktirish#ombor')}
+                </Button>
+                <Button variant="stroke" icon="ri-pushpin-line" onClick={() => setDialog('attach')}>
+                  {t('Qurilmani biriktirish')}
+                </Button>
+                {item.extra_devices.length > 0 && (
+                  <Button variant="stroke" icon="ri-close-circle-line" onClick={() => setDialog('detach')}>
+                    {t('Qurilmani bekor qilish')}
+                  </Button>
+                )}
+              </>
+            )}
+            <span className="aui-toolbar-grow" />
+            {can(me, 'main.delete_technics') && (
+              <Button variant="error-lighter" icon="ri-delete-bin-line" onClick={() => setDialog('delete')}>
+                {t("O'chirish")}
+              </Button>
+            )}
+          </div>
           <Widget icon="ri-cpu-line" title={t('Texnika tafsiloti')} className="ivs-detail-widget">
             <TechnicsDetail t={item} />
           </Widget>
@@ -117,6 +119,7 @@ export default function TechnicsDetailPage() {
         </DataState>
       )}
 
+      {item && dialog === 'history' && <HistoryDialog item={item} onClose={close} />}
       {item && dialog === 'edit' && <TechnicsForm item={item} onClose={close} />}
       {item && dialog === 'assign' && <AssignDialog t={item} onClose={close} />}
       {item && dialog === 'attach' && <AttachDeviceDialog t={item} me={me} onClose={close} />}

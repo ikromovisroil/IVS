@@ -24,6 +24,7 @@ import { SPA, toOptions, useOrgTree, useRegions } from './api'
 import { AssignDialog, AttachDeviceDialog, DetachDeviceDialog } from './TechnicsDialogs'
 import { errorText } from './util'
 import TechnicsDetail, { StatusTag } from './TechnicsDetail'
+import HistoryDialog from './TechnicsHistory'
 import TechnicsForm from './TechnicsForm'
 import TechnicsTabs from './TechnicsTabs'
 import { useTechnicsRefs } from './refs'
@@ -35,7 +36,7 @@ import ClipText from '../../components/ClipText'
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['search', 'group', 'category', 'status', 'organization', 'region', 'department', 'directorate', 'division'] as const
 
-type Dialog = 'detail' | 'edit' | 'assign' | 'attach' | 'detach' | 'delete'
+type Dialog = 'detail' | 'history' | 'edit' | 'assign' | 'attach' | 'detach' | 'delete'
 
 /** Jadval qatori: uskuna, "Texnikasi yo'q xodimlar" sarlavhasi yoki texnikasi yo'q xodim */
 type Row =
@@ -83,7 +84,7 @@ export default function TechnicsPage() {
   const tree = useOrgTree({ organization: n('organization'), region: n('region'), department: n('department'), directorate: n('directorate') })
 
   const [formItem, setFormItem] = useState<TechnicsRow | null | undefined>(undefined) // undefined — forma yopiq
-  const [active, setActive] = useState<{ row: TechnicsRow; dialog: Dialog } | null>(null)
+  const [active, setActive] = useState<{ row: TechnicsRow; dialog: Dialog; back?: boolean } | null>(null)
   const [menu, setMenu] = useState<{ row: TechnicsRow; anchor: HTMLElement } | null>(null)
 
   // Biriktirish/tahrirlashdan keyin oyna yangi ma'lumot bilan qolishi uchun qator ro'yxatdan qayta olinadi
@@ -133,7 +134,10 @@ export default function TechnicsPage() {
 
   const actionsFor = (r: TechnicsRow): MenuAction[] => {
     const open = (dialog: Dialog) => () => setActive({ row: r, dialog })
-    const out: MenuAction[] = [{ label: 'Tafsilot', icon: 'ri-information-line', onClick: open('detail') }]
+    const out: MenuAction[] = [
+      { label: 'Tafsilot', icon: 'ri-information-line', onClick: open('detail') },
+      { label: 'Xizmat tarixi', icon: 'ri-history-line', onClick: open('history') },
+    ]
     if (canEdit) {
       out.push(
         { label: 'Tahrirlash', icon: 'ri-pencil-line', onClick: () => setFormItem(r) },
@@ -316,6 +320,9 @@ export default function TechnicsPage() {
           subtitle={current.name}
           footer={
             <>
+              <Button variant="stroke" size="lg" icon="ri-history-line" onClick={() => setActive({ row: current, dialog: 'history', back: true })}>
+                {t('Xizmat tarixi')}
+              </Button>
               {canEdit && (
                 <>
                   <Button variant="stroke" size="lg" icon="ri-attachment-2" onClick={() => setActive({ row: current, dialog: 'assign' })}>
@@ -334,6 +341,9 @@ export default function TechnicsPage() {
         >
           <TechnicsDetail t={current} />
         </Modal>
+      )}
+      {current && active?.dialog === 'history' && (
+        <HistoryDialog item={current} onClose={active.back ? () => setActive({ row: current, dialog: 'detail' }) : close} />
       )}
       {current && active?.dialog === 'assign' && <AssignDialog t={current} onClose={close} />}
       {current && active?.dialog === 'attach' && <AttachDeviceDialog t={current} me={me} onClose={close} />}
