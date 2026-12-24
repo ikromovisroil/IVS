@@ -33,6 +33,7 @@ from main import ajax_views
 from main.html_pdf import HtmlPdfError
 from main.models import Employee, Goal, Order
 from main.order_views import ORDER_DEED_BODY_TEMPLATE, create_order_act, order_deed_context, order_deed_queryset
+from main.positions import PositionBook, order_place
 from main.push_views import notify_deed_sender
 from main.sanitizers import sanitize_deed_body
 from api.deed_scope import allowed_organizations
@@ -55,17 +56,16 @@ def _require(request, perm):
         raise PermissionDenied("Sizga ruxsat yo'q")
 
 
-def _person(e):
+def order_person(order, role, book):
+    """Ariza ishtirokchisi: tashkilot, bo'lim va lavozim — ariza paytidagi (keyin ko'chgan yoki o'chirilgan bo'lsa ham)."""
+    e = getattr(order, role) if getattr(order, f"{role}_id") else None
     if not e:
         return None
+    place = order_place(order, role, book)
     return {
         "id": e.id,
         "full_name": e.full_name,
-        "rank": e.rank.name if e.rank_id else None,
-        "organization": e.organization.name if e.organization_id else None,
-        "department": e.department.name if e.department_id else None,
-        "directorate": e.directorate.name if e.directorate_id else None,
-        "division": e.division.name if e.division_id else None,
+        **{f: place[f] for f in ("rank", "organization", "department", "directorate", "division")},
         "phone": e.phone or None,
     }
 
@@ -132,15 +132,11 @@ class OrderDetailView(APIView):
         order = _visible_order_qs(request).filter(pk=pk).first()
         if not order:
             raise NotFound("Ariza topilmadi")
-        related = ("rank", "organization", "department", "directorate", "division")
-        people = {
-            e.id: e for e in Employee.objects.select_related(*related)
-            .filter(id__in=[i for i in (order.sender_id, order.receiver_id, order.user_id) if i])
-        }
+        book = PositionBook([order.sender_id, order.receiver_id, order.user_id])
         data = OrderSerializer(order, context={"request": request}).data
-        data["sender_info"] = _person(people.get(order.sender_id))
-        data["receiver_info"] = _person(people.get(order.receiver_id))
-        data["user_info"] = _person(people.get(order.user_id))
+        data["sender_info"] = order_person(order, "sender", book)
+        data["receiver_info"] = order_person(order, "receiver", book)
+        data["user_info"] = order_person(order, "user", book)
         return Response(data)
 
 

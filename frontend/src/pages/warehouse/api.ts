@@ -73,7 +73,12 @@ export interface BasketRow {
 export interface Movement {
   date: string
   user: string | null
+  /** Harakat paytidagi lavozim va bo'lim (keyin ko'chgan yoki o'chirilgan bo'lsa ham) */
+  user_rank: string | null
+  user_place: string | null
   employee: string | null
+  employee_rank: string | null
+  employee_place: string | null
   income: number | null
   outcome: number | null
   status: string

@@ -14,6 +14,7 @@ from django.utils.timezone import make_aware
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from main.models import Deed, Employee, Material, MaterialMovement, MaterialUser
+from main.positions import PositionBook, movement_places, place_text
 
 # Ariza orqali berilgan harakatda ariza raqami faqat izohda turadi: "Ariza #123 orqali berildi"
 ORDER_BODY_RE = re.compile(r"^Ariza #(\d+)\b")
@@ -104,14 +105,21 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
         )
     }
     movements_by_material = {}
-    movements = list(movements_qs.select_related("employee", "user").order_by("date_creat"))
+    movements = list(movements_qs.select_related("employee", "user", "user_organization", "user_region").order_by("date_creat"))
     order_of = {mv.pk: _movement_order_id(mv) for mv in movements}
     acts = acts_by_order({order_of[mv.pk] for mv in movements if order_of[mv.pk] and mv.outcome})
+    book = PositionBook({i for mv in movements for i in (mv.user_id, mv.employee_id)})
     for mv in movements:
+        user_place, employee_place = movement_places(mv, book)
         movements_by_material.setdefault(mv.material_id, []).append({
             "date": mv.date_creat,
             "user": mv.user.full_name if mv.user_id else None,
             "employee": mv.employee.full_name if mv.employee_id else None,
+            # Harakat paytidagi lavozim va bo'lim (keyin ko'chgan yoki o'chirilgan bo'lsa ham)
+            "user_rank": user_place["rank"] if mv.user_id else None,
+            "user_place": (place_text(user_place) or user_place["organization"]) if mv.user_id else None,
+            "employee_rank": employee_place["rank"],
+            "employee_place": place_text(employee_place) or employee_place["organization"],
             "income": mv.income,
             "outcome": mv.outcome,
             "status": mv.status,

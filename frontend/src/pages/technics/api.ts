@@ -59,7 +59,20 @@ export interface TechnicsCard {
 
 interface HistoryPerson {
   name: string
+  /** Shu paytdagi lavozim va bo'lim */
   rank: string | null
+  place: string | null
+}
+
+/** Texnika kimda, qachondan qachongacha bo'lgan (date_from null — boshlanishi yozilmagan, date_to null — hozir ham) */
+export interface TechnicsHolder {
+  id: number
+  name: string | null
+  rank: string | null
+  place: string | null
+  assigned_by: string | null
+  date_from: string | null
+  date_to: string | null
 }
 
 /** Xizmat tarixi: shu texnika bo'yicha bajarilgan ariza (technics/<id>/history/) */

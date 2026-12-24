@@ -44,6 +44,16 @@ function StatusDate({ chip, date }: { chip: ReactNode; date: string | null | und
   )
 }
 
+/** Tashkilot, ostida departament / boshqarma / bo'lim — hujjat paytidagi */
+function Org({ name, place }: { name?: string | null; place?: string | null }) {
+  return (
+    <div className="aui-cell-text">
+      <div>{name || ''}</div>
+      {place && <div className="aui-cell-secondary"><ClipText text={place} /></div>}
+    </div>
+  )
+}
+
 const note = (s: string | null | undefined) => (s ? <span className="msg-note msg-comment">{s}</span> : null)
 
 /**
@@ -110,7 +120,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
 
   const signerColumns: DataTableColumn<SignerRow>[] = [
     { key: 'n', label: t('T/R'), width: 56, render: (r) => r.n },
-    { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => r.person?.organization_name || '' },
+    { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => <Org name={r.person?.organization_name} place={r.person?.place_name} /> },
     { key: 'fio', label: t('F.I.O'), width: '30%', render: (r) => <Person p={r.person} /> },
     {
       key: 'status',
@@ -140,7 +150,7 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
   const held = signers.some((r) => r.held && r.status === 'viewed')
   const consentColumns: DataTableColumn<DeedConsent>[] = [
     { key: 'n', label: t('T/R'), width: 56, render: (r) => deed.consents.indexOf(r) + 1 },
-    { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => r.employee_organization || '' },
+    { key: 'org', label: t('Tashkilot'), width: '32%', render: (r) => <Org name={r.employee_organization} place={r.employee_place} /> },
     {
       key: 'fio',
       label: t('F.I.O'),
@@ -188,6 +198,12 @@ export default function DeedStatusPanel({ deed, readOnly = false }: { deed: Deed
             <span>{t('Tashkilot')}</span>
             <b>{sender?.organization_name || ''}</b>
           </div>
+          {sender?.place_name && (
+            <div className="msg-kv">
+              <span>{t("Bo'lim")}</span>
+              <b>{sender.place_name}</b>
+            </div>
+          )}
           <div className="msg-kv">
             <span>{t('Sana')}</span>
             <b>{formatDateTime(deed.date_creat)}</b>

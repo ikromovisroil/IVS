@@ -66,6 +66,10 @@ class Command(BaseCommand):
                         linked += 1
                     RankCode.objects.filter(rank=extra).update(rank=canonical)
                     moved_employees += Employee.objects.filter(rank=extra).update(rank=canonical)
+                    # Ariza, hujjat va lavozim tarixidagi "surat"lar ham ko'chiriladi (aks holda o'chirishda bo'shab qolardi)
+                    for rel in Rank._meta.get_fields(include_hidden=True):
+                        if rel.auto_created and rel.one_to_many and rel.related_model not in (Employee, RankCode):
+                            rel.related_model._base_manager.filter(**{rel.field.name: extra}).update(**{rel.field.name: canonical})
                     extra.delete()
                     deleted += 1
 

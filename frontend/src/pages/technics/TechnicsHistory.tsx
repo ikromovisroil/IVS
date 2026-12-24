@@ -7,7 +7,7 @@ import { api } from '../../api/client'
 import { useLang, useT } from '../../i18n'
 import { formatNumber } from '../../lib/format'
 import { openPdf } from '../../lib/pdf'
-import type { TechnicsService } from './api'
+import type { TechnicsHolder, TechnicsService } from './api'
 import { SPA } from './api'
 import { Kv } from './TechnicsDetail'
 
@@ -22,7 +22,7 @@ function Service({ s }: { s: TechnicsService }) {
     p && (
       <>
         {p.name}
-        {p.rank && <div className="ivs-muted">{p.rank}</div>}
+        {(p.rank || p.place) && <div className="ivs-muted">{[p.rank, p.place].filter(Boolean).join(' · ')}</div>}
       </>
     )
   return (
@@ -78,16 +78,44 @@ function Service({ s }: { s: TechnicsService }) {
   )
 }
 
+/** "Kimda bo'lgan": egalari yangisidan eskisiga, har biri shu paytdagi lavozimi va bo'limi bilan. */
+function Holders({ rows }: { rows: TechnicsHolder[] }) {
+  const t = useT()
+  const { lang } = useLang()
+  const dateTime = new Intl.DateTimeFormat(lang === 'ru' ? 'ru-RU' : 'uz-UZ', DATE_TIME)
+  const at = (d: string) => dateTime.format(new Date(d))
+  return (
+    <article className="ivs-device">
+      <div className="ivs-device-head">
+        <span className="type-label-sm">{t("Kimda bo'lgan")}</span>
+      </div>
+      <dl className="ivs-kvs is-compact">
+        {rows.map((h) => (
+          <Kv key={h.id} label={h.date_to ? 'Oldingi egasi' : 'Hozirgi egasi'}>
+            {h.name || '—'}
+            {(h.rank || h.place) && <div className="ivs-muted">{[h.rank, h.place].filter(Boolean).join(' · ')}</div>}
+            <div className="ivs-muted">
+              {h.date_from ? at(h.date_from) : t('Boshlanishi yozilmagan')} — {h.date_to ? at(h.date_to) : t('hozirgacha')}
+              {h.assigned_by && ` · ${t('Biriktirgan')}: ${h.assigned_by}`}
+            </div>
+          </Kv>
+        ))}
+      </dl>
+    </article>
+  )
+}
+
 /** "Xizmat tarixi": texnikaga ko'rsatilgan xizmatlar — ariza, yopilgan materiallar, kim bergan, kim yopgan va akt. */
 export default function HistoryDialog({ item, onClose }: { item: { id: number; name: string }; onClose: () => void }) {
   const t = useT()
   const [page, setPage] = useState(1)
   const history = useQuery({
     queryKey: ['technics', 'history', item.id, page],
-    queryFn: () => api<{ count: number; results: TechnicsService[] }>(`${SPA}/technics/${item.id}/history/`, { query: { page } }),
+    queryFn: () => api<{ count: number; holders: TechnicsHolder[]; results: TechnicsService[] }>(`${SPA}/technics/${item.id}/history/`, { query: { page } }),
     placeholderData: keepPreviousData,
   })
   const rows = history.data?.results ?? []
+  const holders = history.data?.holders ?? []
   const count = history.data?.count ?? 0
   const pageCount = Math.max(1, Math.ceil(count / PAGE_SIZE))
   return (
@@ -104,6 +132,7 @@ export default function HistoryDialog({ item, onClose }: { item: { id: number; n
         </Button>
       }
     >
+      {holders.length > 0 && <Holders rows={holders} />}
       <DataState
         isPending={history.isPending}
         isFetching={history.isFetching}

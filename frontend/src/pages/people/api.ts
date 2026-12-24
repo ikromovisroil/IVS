@@ -83,7 +83,9 @@ export type SignStatus = 'viewed' | 'approved' | 'rejected'
 export interface DeedPerson {
   id: number
   full_name: string
+  /** Hujjat paytidagi tashkilot, bo'lim va lavozim (xodim keyin ko'chgan yoki o'chirilgan bo'lsa ham) */
   organization_name: string | null
+  place_name: string | null
   rank_name: string | null
 }
 

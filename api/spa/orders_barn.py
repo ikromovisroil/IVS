@@ -23,10 +23,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.serializers import OrderSerializer
+from api.spa.orders import order_person
 from api.views import OrderViewSet
 from main.ajax_views import ordermaterial_delete
 from main.order_views import CartEmptyError, create_order_from_cart
-from main.models import Employee, Goal, Material, MaterialCategory, OrderMaterial
+from main.models import Goal, Material, MaterialCategory, OrderMaterial
+from main.positions import PositionBook
 from main.push_views import notify_eligible_employees_new_order
 
 
@@ -50,21 +52,6 @@ def _media(f):
     return f.url if f else None
 
 
-def _person(e):
-    if not e:
-        return None
-    return {
-        "id": e.id,
-        "full_name": e.full_name,
-        "rank": e.rank.name if e.rank_id else None,
-        "organization": e.organization.name if e.organization_id else None,
-        "department": e.department.name if e.department_id else None,
-        "directorate": e.directorate.name if e.directorate_id else None,
-        "division": e.division.name if e.division_id else None,
-        "phone": e.phone,
-    }
-
-
 class OrderDetailView(APIView):
     """Ariza tafsilotlari. Kim ko'ra olishi /api/v1/orders/{id}/ bilan bir xil (OrderViewSet.get_queryset)."""
 
@@ -75,11 +62,8 @@ class OrderDetailView(APIView):
         view = OrderViewSet(request=request, action="retrieve", format_kwarg=None, args=(), kwargs={"pk": pk})
         order = get_object_or_404(view.get_queryset().filter(goal__organization__type="client"), pk=pk)
         data = dict(OrderSerializer(order, context=view.get_serializer_context()).data)
-        ids = {role: getattr(order, f"{role}_id") for role in ("sender", "receiver", "user")}
-        people = Employee.objects.select_related(
-            "rank", "organization", "department", "directorate", "division"
-        ).in_bulk([i for i in ids.values() if i])
-        data["people"] = {role: _person(people.get(i)) for role, i in ids.items()}
+        book = PositionBook([order.sender_id, order.receiver_id, order.user_id])
+        data["people"] = {role: order_person(order, role, book) for role in ("sender", "receiver", "user")}
         extra = {
             om.id: om for om in OrderMaterial.objects.filter(order=order).select_related("material")
         }

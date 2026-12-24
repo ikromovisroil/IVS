@@ -13,7 +13,7 @@ import SearchInput from '../../components/SearchInput'
 import { API, api, withQuery } from '../../api/client'
 import type { Page as ApiPage } from '../../api/client'
 import { useLang, useT } from '../../i18n'
-import { formatNumber, shortName } from '../../lib/format'
+import { clip, formatNumber, shortName } from '../../lib/format'
 import { useUrlFilters } from '../../lib/useUrlFilters'
 import { money } from '../technics/util'
 import type { ReportRow } from './api'
@@ -28,6 +28,17 @@ const FILTER_KEYS = ['employee', 'date1', 'date2', 'name'] as const
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const DATE_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
+
+/** Kim, ostida shu paytdagi lavozimi va bo'limi (to'lig'i — ustiga olib borilganda) */
+function Who({ name, rank, place }: { name: string | null; rank: string | null; place: string | null }) {
+  const job = [rank, place].filter(Boolean).join(' · ')
+  return (
+    <div className="aui-cell-text" title={job || undefined}>
+      <div>{name || ''}</div>
+      {job && <div className="aui-cell-secondary">{clip(job)}</div>}
+    </div>
+  )
+}
 
 function Pair({ count, sum }: { count: number; sum: string | number }) {
   return (
@@ -149,8 +160,8 @@ export default function MovementsPage() {
               columns={[
                 { key: 'i', label: t('T/r'), width: '6%', render: (m) => m.i + 1 },
                 { key: 'date', label: t('Sana'), width: '15%', render: (m) => dateTime.format(new Date(m.date)) },
-                { key: 'user', label: t('Kimdan'), width: '20%', render: (m) => m.user || '' },
-                { key: 'employee', label: t('Kimga'), width: '20%', render: (m) => m.employee || '' },
+                { key: 'user', label: t('Kimdan'), width: '20%', render: (m) => <Who name={m.user} rank={m.user_rank} place={m.user_place} /> },
+                { key: 'employee', label: t('Kimga'), width: '20%', render: (m) => <Who name={m.employee} rank={m.employee_rank} place={m.employee_place} /> },
                 { key: 'income', label: t('Kirim'), width: '9%', align: 'right', render: (m) => m.income ?? 0 },
                 { key: 'outcome', label: t('Chiqim'), width: '9%', align: 'right', render: (m) => m.outcome ?? 0 },
                 {

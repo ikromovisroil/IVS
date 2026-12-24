@@ -31,6 +31,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from main.models import Deed, DeedConsent
+from main.positions import consent_place, deed_place, deeds_book, person_at
 
 from ..deed_scope import allowed_organizations, allowed_regions, scope_deeds
 from ..pagination import StandardResultsPagination
@@ -156,17 +157,6 @@ class EmployeeGatewayCreateView(APIView):
 DEED_STATUSES = dict(Deed._meta.get_field("status").choices)
 
 
-def _person(emp):
-    if not emp:
-        return None
-    return {
-        "id": emp.id,
-        "full_name": emp.full_name,
-        "organization_name": _name(emp.organization),
-        "rank_name": _name(emp.rank),
-    }
-
-
 def _overall(d):
     """Saytdagi "Holati" ustuni: rad etilgan / tasdiqlangan / kutilmoqda."""
     if d.receiver_id:
@@ -182,7 +172,7 @@ def _overall(d):
     return "pending"
 
 
-def _deed_json(d):
+def _deed_json(d, book):
     try:
         file_url = d.file.url if d.file else None
     except ValueError:
@@ -200,20 +190,21 @@ def _deed_json(d):
         "attachments_count": len(d.deedfiles_set.all()),
         "user_edit": d.user_edit,
         "overall": _overall(d),
-        "user": _person(d.user),
+        # Tashkilot, bo'lim va lavozim — hujjat paytidagi (xodim keyin ko'chgan yoki o'chirilgan bo'lsa ham)
+        "user": person_at(d.user, deed_place(d, "user", book)),
         "message_user": d.message_user,
-        "sender": _person(d.sender),
+        "sender": person_at(d.sender, deed_place(d, "sender", book)),
         "status_sender": d.status_sender,
         "date_sender": _dt(d.date_sender),
         "message_sender": d.message_sender,
-        "receiver": _person(d.receiver),
+        "receiver": person_at(d.receiver, deed_place(d, "receiver", book)),
         "status_receiver": d.status_receiver if d.receiver_id else None,
         "date_receiver": _dt(d.date_receiver),
         "message_receiver": d.message_receiver,
         "consents": [
             {
                 "id": c.id,
-                "employee": _person(c.employee),
+                "employee": person_at(c.employee, consent_place(c, book)),
                 "status": c.status,
                 "date_edit": _dt(c.date_edit) if c.status in ("approved", "rejected") else None,
                 "message": c.message,
@@ -319,7 +310,8 @@ class FilesView(APIView):
 
         paginator = StandardResultsPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
-        return paginator.get_paginated_response([_deed_json(d) for d in page])
+        book = deeds_book(page)
+        return paginator.get_paginated_response([_deed_json(d, book) for d in page])
 
 
 class FileToggleUserEditView(APIView):

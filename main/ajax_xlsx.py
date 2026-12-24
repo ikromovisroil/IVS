@@ -12,6 +12,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from .models import *
+from .positions import PositionBook, movement_places, place_text
 from django.views.decorators.cache import never_cache
 
 
@@ -71,7 +72,7 @@ def export_mat_info_xlsx(request):
         )
     }
 
-    movements_detail_qs = movements_qs.select_related("employee", "user", "material").order_by(
+    movements_detail_qs = movements_qs.select_related("employee", "user", "user_organization", "user_region", "material").order_by(
         "material__name", "date_creat"
     )
 
@@ -158,15 +159,24 @@ def export_mat_info_xlsx(request):
         ws.column_dimensions[get_column_letter(col)].width = 16
 
     ws2 = wb.create_sheet("Harakatlar")
-    headers2 = ["T/r", "Material", "Sana", "Kimdan", "Kimga", "Kirim", "Chiqim", "Holati"]
+    headers2 = ["T/r", "Material", "Sana", "Kimdan", "Kimdan: lavozimi", "Kimga", "Kimga: lavozimi", "Kirim", "Chiqim", "Holati"]
     ws2.append(headers2)
-    for i, mv in enumerate(movements_detail_qs, start=1):
+    movements = list(movements_detail_qs)
+    book = PositionBook({i for mv in movements for i in (mv.user_id, mv.employee_id)})
+
+    def job(place):
+        return ", ".join(p for p in (place["rank"], place_text(place)) if p)
+
+    for i, mv in enumerate(movements, start=1):
+        user_place, employee_place = movement_places(mv, book)
         ws2.append([
             i,
             mv.material.name if mv.material else "",
             mv.date_creat.strftime("%d.%m.%Y %H:%M") if mv.date_creat else "",
             mv.user.full_name if mv.user else "-",
+            job(user_place) if mv.user_id else "",
             mv.employee.full_name if mv.employee else "-",
+            job(employee_place),
             mv.income or 0,
             mv.outcome or 0,
             mv.status_label,

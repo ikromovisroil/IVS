@@ -20,6 +20,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from main.models import Deed, Technics
+from main.positions import PositionBook, deed_place
 
 from .serializers import TechnicsSerializer
 from .spa.warehouse import _with_devices, technics_card
@@ -137,6 +138,9 @@ class ScanView(APIView):
             "person": _person(c.employee, c.organization_at, at_time=True), "status": c.status, "status_display": c.get_status_display(),
             "date": c.date_edit if c.status in ("approved", "rejected") else None, "message": c.message,
         } for c in deed.deedconsent_set.all()]
+        created_by = _person(deed.user)
+        if created_by:
+            created_by["organization_name"] = deed_place(deed, "user", PositionBook())["organization"]    # hujjat paytidagi
         return Response({
             "type": "deed",
             "deed": {
@@ -144,7 +148,7 @@ class ScanView(APIView):
                 "code": deed.code,
                 "kind": deed.status,
                 "kind_display": deed.get_status_display(),
-                "created_by": _person(deed.user),
+                "created_by": created_by,
                 "date_creat": deed.date_creat,
                 "message_user": deed.message_user,
                 "signers": signers,

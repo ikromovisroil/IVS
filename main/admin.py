@@ -253,6 +253,25 @@ class EmployeeAdmin(ExportMixin, admin.ModelAdmin):
 # Technics / Structure / Material
 # =========================
 
+@admin.register(EmployeePosition)
+class EmployeePositionAdmin(admin.ModelAdmin):
+    """Lavozim tarixi o'zi yoziladi; eski yoki xato davrni shu yerda tuzatish mumkin."""
+    list_display = ("id", "employee", "organization_name", "department_name", "rank_name", "date_from", "date_to")
+    list_select_related = ("employee",)
+    list_filter = ("date_from",)
+    search_fields = ("employee__last_name", "employee__first_name", "employee__father_name", "rank_name", "department_name")
+    autocomplete_fields = ("employee", "organization", "region", "department", "directorate", "division", "rank")
+
+
+@admin.register(TechnicsHolder)
+class TechnicsHolderAdmin(admin.ModelAdmin):
+    list_display = ("id", "technics", "employee_name", "place_name", "assigned_by", "date_from", "date_to")
+    list_select_related = ("technics", "assigned_by")
+    list_filter = ("date_from",)
+    search_fields = ("technics__name", "technics__inventory", "technics__serial", "employee_name")
+    autocomplete_fields = ("technics", "employee", "department", "directorate", "division", "assigned_by")
+
+
 @admin.register(Technics)
 class TechnicsAdmin(admin.ModelAdmin):
     list_select_related = ("group", "category", "employee")

@@ -28,7 +28,13 @@ interface PartyRow {
 // F.I.O ostida lavozim — joy tejash uchun bitta ustunda ikki qator
 const base: DataTableColumn<PartyRow>[] = [
   { key: 'n', label: 'T/R', width: 52, render: (r) => r.n },
-  { key: 'org', label: 'Tashkilot', width: '32%', render: (r) => <span className="ivs-people-wrap">{r.person?.organization_name || ''}</span> },
+  { key: 'org', label: 'Tashkilot', width: '32%', render: (r) => (
+      <span className="ivs-people-wrap" style={{ display: 'block' }}>
+        {r.person?.organization_name || ''}
+        {r.person?.place_name && <span style={{ display: 'block', color: 'var(--text-sub-600)' }}><ClipText text={r.person.place_name} /></span>}
+      </span>
+    ),
+  },
   {
     key: 'fio',
     label: 'F.I.O',

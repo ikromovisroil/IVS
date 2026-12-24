@@ -7,6 +7,8 @@ export interface DeedPerson {
   id: number
   full_name: string
   organization_name: string | null
+  /** Departament / boshqarma / bo'lim — hujjat paytidagi */
+  place_name: string | null
   rank_name: string | null
   region_name: string | null
 }
@@ -17,6 +19,7 @@ export interface DeedConsent {
   employee: number | null
   employee_name: string | null
   employee_organization: string | null
+  employee_place: string | null
   employee_rank: string | null
   message: string | null
   status: SignStatus

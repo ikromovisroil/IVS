@@ -7,7 +7,7 @@ import string
 import qrcode
 from io import BytesIO
 from django.core.files import File
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from core.device import DEVICE_CHOICES, current_device
 
@@ -162,8 +162,24 @@ def normalize_person_name(value):
     return " ".join(_word(w) for w in value.split())
 
 
+class EmployeeQuerySet(models.QuerySet):
+    """update()/bulk_update() save() ni chaqirmaydi — joyi yoki lavozimi o'zgarsa tarix shu yerda yoziladi."""
+
+    def update(self, **kwargs):
+        from .positions import FIELDS, sync_positions, touches
+        if not touches(FIELDS, kwargs):
+            return super().update(**kwargs)
+        with transaction.atomic():
+            ids = list(self.values_list("pk", flat=True))
+            updated = super().update(**kwargs)
+            sync_positions(ids)
+        return updated
+
+
 # Xodim.
 class Employee(models.Model):
+    objects = EmployeeQuerySet.as_manager()
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, null=False, blank=True, related_name='employee', db_index=True)
     last_name = models.CharField(max_length=100, null=True, blank=True)
     first_name = models.CharField(max_length=100, null=True, blank=True)
@@ -218,6 +234,11 @@ class Employee(models.Model):
                 self.region = self.department.region
 
         super().save(*args, **kwargs)
+
+        from .positions import FIELDS, sync_positions, touches
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or touches(FIELDS, update_fields):
+            sync_positions([self.pk])       # lavozim tarixi (EmployeePosition)
 
     def __str__(self):
         parts = [self.last_name, self.first_name, self.father_name]
@@ -288,7 +309,66 @@ class Contract(models.Model):
         verbose_name_plural = "Shartnomalar"
 
 
+class EmployeePosition(models.Model):
+    """
+    Xodimning lavozim tarixi: qachondan qachongacha qaysi tashkilot, departament, boshqarma, bo'lim va lavozimda ishlagan.
+    O'zi yoziladi (main/positions.py). Nomlar matn sifatida ham saqlanadi: bo'lim keyin o'chirilsa ham tarixda qoladi.
+    """
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="positions", verbose_name="Xodim")
+    organization = models.ForeignKey(Organization, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Tashkilot")
+    region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Hudud")
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Departament")
+    directorate = models.ForeignKey(Directorate, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Boshqarma")
+    division = models.ForeignKey(Division, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Bo'lim")
+    rank = models.ForeignKey(Rank, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Lavozim")
+    organization_name = models.TextField(blank=True, default="", editable=False)
+    region_name = models.TextField(blank=True, default="", editable=False)
+    department_name = models.TextField(blank=True, default="", editable=False)
+    directorate_name = models.TextField(blank=True, default="", editable=False)
+    division_name = models.TextField(blank=True, default="", editable=False)
+    rank_name = models.TextField(blank=True, default="", editable=False)
+    date_from = models.DateTimeField("Qachondan")
+    date_to = models.DateTimeField("Qachongacha", null=True, blank=True, help_text="Bo'sh — hozir ham shu lavozimda")
+
+    def name_of(self, field):
+        obj = getattr(self, field) if getattr(self, f"{field}_id") else None
+        return (obj.name if obj else getattr(self, f"{field}_name")) or None
+
+    def save(self, *args, **kwargs):
+        for field in ("organization", "region", "department", "directorate", "division", "rank"):
+            if getattr(self, f"{field}_id"):
+                setattr(self, f"{field}_name", getattr(self, field).name or "")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.employee} — {self.name_of('rank') or 'lavozimsiz'}"
+
+    class Meta:
+        db_table = "employee_position"
+        verbose_name = "Lavozim tarixi"
+        verbose_name_plural = "Lavozimlar tarixi"
+        ordering = ["-date_from", "-id"]
+        indexes = [models.Index(fields=["employee", "date_from"], name="emp_position_when_idx")]
+        constraints = [models.UniqueConstraint(fields=["employee"], condition=models.Q(date_to__isnull=True), name="emp_position_one_open")]
+
+
+class TechnicsQuerySet(models.QuerySet):
+    """update() save() ni chaqirmaydi — egasi o'zgarsa tarix shu yerda yoziladi."""
+
+    def update(self, **kwargs):
+        from .positions import HOLDER_FIELDS, sync_holders, touches
+        if not touches(HOLDER_FIELDS, kwargs):
+            return super().update(**kwargs)
+        with transaction.atomic():
+            ids = list(self.values_list("pk", flat=True))
+            updated = super().update(**kwargs)
+            sync_holders(ids)
+        return updated
+
+
 class Technics(models.Model):
+    objects = TechnicsQuerySet.as_manager()
+
     group = models.ForeignKey(Group, on_delete=models.SET_NULL, null=True, blank=True, db_index=True)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, db_index=True)
     region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True, blank=True, db_index=True)
@@ -368,6 +448,11 @@ class Technics(models.Model):
 
         super().save(*args, **kwargs)
 
+        from .positions import HOLDER_FIELDS, sync_holders, touches
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or touches(HOLDER_FIELDS, update_fields):
+            sync_holders([self.pk])         # kimda bo'lgani tarixi (TechnicsHolder)
+
         if is_new and not self.qr_code:
             self.generate_qr_code(save=True)
 
@@ -375,6 +460,30 @@ class Technics(models.Model):
         db_table = 'technics'
         verbose_name = "Uskuna"
         verbose_name_plural = "Uskunalar"
+
+
+class TechnicsHolder(models.Model):
+    """Texnika qachondan qachongacha kimda (yoki qaysi bo'limda) bo'lgani. O'zi yoziladi (main/positions.py)."""
+    technics = models.ForeignKey(Technics, on_delete=models.CASCADE, related_name="holders", verbose_name="Uskuna")
+    employee = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Xodim")
+    employee_name = models.CharField(max_length=310, blank=True, default="", editable=False)
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Departament")
+    directorate = models.ForeignKey(Directorate, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Boshqarma")
+    division = models.ForeignKey(Division, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Bo'lim")
+    place_name = models.TextField(blank=True, default="", editable=False)
+    assigned_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name="+", verbose_name="Kim biriktirgan")
+    date_from = models.DateTimeField("Qachondan", null=True, blank=True, help_text="Bo'sh — tarix yuritilishidan oldin biriktirilgan")
+    date_to = models.DateTimeField("Qachongacha", null=True, blank=True, help_text="Bo'sh — hozir ham shu yerda")
+
+    def __str__(self):
+        return f"{self.technics} — {self.employee_name or self.place_name}"
+
+    class Meta:
+        db_table = "technics_holder"
+        verbose_name = "Texnika egasi tarixi"
+        verbose_name_plural = "Texnika egalari tarixi"
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["technics"], condition=models.Q(date_to__isnull=True), name="technics_holder_one_open")]
 
 
 class StructureCategory(models.Model):

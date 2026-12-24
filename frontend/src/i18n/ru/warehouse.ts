@@ -369,6 +369,12 @@ const ru: Record<string, string> = {
   'ta material': 'материалов',
   'Import qilinadi': 'Будет импортировано',
   "Jadval to'liq import qilinadi: har qator alohida material bo'ladi (nomi, narxi, soni yoki kodi bir xil bo'lsa ham birlashtirilmaydi) va miqdori bo'yicha kirim yoziladi.": 'Таблица импортируется полностью: каждая строка — отдельный материал (даже если название, цена, количество или код совпадают), и записывается приход на количество.',
+  "Kimda bo'lgan": 'У кого была техника',
+  'Oldingi egasi': 'Прежний владелец',
+  'Hozirgi egasi': 'Текущий владелец',
+  'Boshlanishi yozilmagan': 'Начало не записано',
+  'hozirgacha': 'по настоящее время',
+  'Biriktirgan': 'Закрепил(а)',
 }
 
 export default ru

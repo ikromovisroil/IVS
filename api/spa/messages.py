@@ -34,6 +34,7 @@ from api.views import DeedViewSet, _visible_deeds
 from main import ajax_views
 from main.context_processors import contact_badge_counts
 from main.models import Deed, DeedConsent, Employee, Organization
+from main.positions import PositionBook, consent_place, deed_place, deeds_book, person_at, place_text
 from main.views import validate_pdf_file
 from main.deed_flow import NOT_SENT_MESSAGE
 
@@ -51,21 +52,6 @@ BOXES = {
 }
 
 
-def _person(emp, organization=None, rank=None, at_time=False):
-    """at_time=True: tashkilot/lavozim — hujjat paytidagi (surat) qiymatlar, xodimning hozirgisi emas."""
-    if not emp:
-        return None
-    if not at_time:
-        organization, rank = emp.organization, emp.rank
-    return {
-        "id": emp.id,
-        "full_name": emp.full_name,
-        "organization_name": organization.name if organization else None,
-        "rank_name": rank.name if rank else None,
-        "region_name": emp.region.name if emp.region_id else None,
-    }
-
-
 class MessagesDeedSerializer(DeedSerializer):
     """DeedSerializer + eski jadval va "Dalolatnoma holati" oynasidagi qo'shimcha ma'lumot."""
 
@@ -77,20 +63,31 @@ class MessagesDeedSerializer(DeedSerializer):
         fields = DeedSerializer.Meta.fields + ["user_info", "sender_info", "receiver_info"]
         read_only_fields = fields
 
+    def _book(self):
+        """Lavozimlar tarixi: ro'yxatda sahifa uchun bitta (MessagesDeedViewSet.paginate_queryset), aks holda shu hujjatga."""
+        return self.context.setdefault("position_book", PositionBook())
+
     def get_user_info(self, deed):
-        return _person(deed.user)
+        return person_at(deed.user, deed_place(deed, "user", self._book()))
 
     def get_sender_info(self, deed):
-        return _person(deed.sender, deed.sender_organization_at, deed.sender_rank_at, at_time=True)
+        return person_at(deed.sender, deed_place(deed, "sender", self._book()))
 
     def get_receiver_info(self, deed):
-        return _person(deed.receiver, deed.receiver_organization_at, deed.receiver_rank_at, at_time=True)
+        return person_at(deed.receiver, deed_place(deed, "receiver", self._book()))
+
+    def to_representation(self, deed):
+        data = super().to_representation(deed)
+        places = {c.id: consent_place(c, self._book()) for c in deed.deedconsent_set.all()}
+        for row in data.get("consents") or []:
+            row["employee_place"] = place_text(places[row["id"]]) if row["id"] in places else None
+        return data
 
 
 PERSON_RELATED = []
 for _p in ("user", "sender", "receiver"):
     PERSON_RELATED += [_p, f"{_p}__organization", f"{_p}__rank", f"{_p}__region"]
-PERSON_RELATED += ["sender_organization", "sender_rank", "receiver_organization", "receiver_rank"]   # hujjat paytidagi surat
+PERSON_RELATED += ["user_region", "sender_organization", "sender_rank", "receiver_organization", "receiver_rank"]   # hujjat paytidagi surat
 
 
 class MessagesDeedViewSet(DeedViewSet):
@@ -99,6 +96,17 @@ class MessagesDeedViewSet(DeedViewSet):
 
     def get_serializer_class(self):
         return MessagesDeedSerializer
+
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        self._position_book = deeds_book(page) if page else None
+        return page
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        if getattr(self, "_position_book", None):
+            context["position_book"] = self._position_book
+        return context
 
     def get_queryset(self):
         qs = _visible_deeds(self.request.user).select_related("organization", *PERSON_RELATED).prefetch_related(

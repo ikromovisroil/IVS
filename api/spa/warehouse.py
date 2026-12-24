@@ -40,6 +40,7 @@ from django.db.models import Count, DecimalField, Exists, ExpressionWrapper, F, 
 from django.http import QueryDict
 from django.shortcuts import get_object_or_404
 from django.urls import path
+from django.utils import timezone
 from rest_framework import permissions, serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -56,6 +57,7 @@ from api.views import MaterialViewSet, StructureViewSet, TechnicsViewSet
 from main import ajax_views
 from main import views as legacy
 from main.models import Employee, MaterialCategory, MaterialMovement, Order, OrderMaterial, Structure, Technics
+from main.positions import FIELDS, PLACE_FIELDS, PositionBook, order_place, place_text
 
 logger = logging.getLogger(__name__)
 
@@ -250,7 +252,7 @@ class SpaTechnicsViewSet(TechnicsViewSet):
         tex = self.get_object()
         qs = (
             Order.objects.filter(technics=tex, status__in=("finished", "approved", "accepted"))
-            .select_related("goal", "sender", "sender__rank", "sender_rank", "receiver", "receiver__rank", "receiver_rank")
+            .select_related("goal", "sender", "receiver", *(f"sender_{f}" for f in FIELDS), "receiver_region", "receiver_rank")
             .prefetch_related(Prefetch("materials", queryset=OrderMaterial.objects.select_related("material__unit").order_by("id")))
             .order_by(F("date_finished").desc(nulls_last=True), "-id")
         )
@@ -258,8 +260,22 @@ class SpaTechnicsViewSet(TechnicsViewSet):
         orders = list(page.object_list)
         acts = acts_by_order([o.id for o in orders])
 
-        def person(e, rank):
-            return {"name": e.full_name, "rank": rank.name if rank else None} if e else None
+        holders = list(tex.holders.select_related("employee", "assigned_by", *PLACE_FIELDS)
+                       .order_by(F("date_to").desc(nulls_first=True), "-id"))
+        book = PositionBook({i for o in orders for i in (o.sender_id, o.receiver_id)} | {h.employee_id for h in holders})
+
+        def person(o, role):
+            e = getattr(o, role) if getattr(o, f"{role}_id") else None
+            place = order_place(o, role, book)
+            return {"name": e.full_name, "rank": place["rank"], "place": place_text(place)} if e else None
+
+        def holder(h):
+            # Hozirgi egasi — hozirgi lavozimi va bo'limi, oldingisi — texnikani olgan paytdagisi
+            place = book.at(h.employee_id, timezone.now() if h.date_to is None else h.date_from or h.date_to)
+            return {"id": h.id, "name": h.employee.full_name if h.employee_id else (h.employee_name or None),
+                    "rank": place["rank"], "place": place_text(place) if h.employee_id else (h.place_name or None),
+                    "assigned_by": h.assigned_by.full_name if h.assigned_by_id else None,
+                    "date_from": h.date_from, "date_to": h.date_to}
 
         def materials(o):
             rows = [(m, m.number if m.given is None else m.given) for m in o.materials.all()]
@@ -268,13 +284,14 @@ class SpaTechnicsViewSet(TechnicsViewSet):
 
         return Response({
             "count": page.paginator.count,
+            "holders": [holder(h) for h in holders],
             "results": [{
                 "id": o.id,
                 "goal": o.goal.name if o.goal_id else None,
                 "status": o.status,
                 "status_display": o.get_status_display(),
-                "sender": person(o.sender, o.sender_rank_at),
-                "receiver": person(o.receiver, o.receiver_rank_at),
+                "sender": person(o, "sender"),
+                "receiver": person(o, "receiver"),
                 "message_sender": o.message_sender,
                 "message_receiver": o.message_receiver,
                 "date_creat": o.date_creat,

@@ -70,7 +70,8 @@ def spa_redirect(request, *args, **kwargs):
 @require_GET
 def deed_status(request, code, pk):
     deed = get_object_or_404(Deed, pk=pk, code=code)
-    context = {"d": deed}
+    from .positions import PositionBook, deed_place
+    context = {"d": deed, "user_place": deed_place(deed, "user", PositionBook())}
     return render(request, "main/deed_status.html", context)
 
 
