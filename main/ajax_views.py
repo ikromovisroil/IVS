@@ -15,7 +15,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_protect
 from django.contrib.auth.decorators import permission_required
-from .sanitizers import sanitize_deed_body
+from .sanitizers import decode_deed_body, sanitize_deed_body
 from .html_pdf import html_to_pdf_bytes, HtmlPdfError
 import io
 from django.http import FileResponse
@@ -675,8 +675,10 @@ def download_pdf(request):
     if not employee:
         return JsonResponse({"error": "Employee yo'q"}, status=403)
 
-    raw_body = request.POST.get("body_html", "")
-    body = sanitize_deed_body(raw_body)
+    if "body_encoded" in request.POST:
+        body = decode_deed_body(request.POST["body_encoded"])
+    else:   # yangilanishdan oldin ochilgan sahifalar
+        body = sanitize_deed_body(request.POST.get("body_html", ""))
 
     if not body.strip():
         return JsonResponse({"error": "Hujjat matni bo'sh"}, status=400)

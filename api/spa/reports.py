@@ -240,7 +240,7 @@ class ReportDataView(APIView):
 
 
 class ReportPdfView(APIView):
-    """POST /spa/reports/pdf/ (body_html, orientation, filename) — main.ajax_views.download_pdf (PDF fayl)."""
+    """POST /spa/reports/pdf/ (body_encoded, orientation, filename) — main.ajax_views.download_pdf (PDF fayl)."""
 
     def post(self, request):
         return ajax_views.download_pdf(request._request)

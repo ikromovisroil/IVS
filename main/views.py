@@ -1,5 +1,3 @@
-import base64
-import binascii
 import logging
 import os
 import re
@@ -31,7 +29,7 @@ from .models import (
     Deed, DeedConsent, DeedFiles, Department, Directorate, Division, Employee, Goal, Material, MaterialMovement,
     MaterialUser, Order, OrderMaterial, Organization, Technics,
 )
-from .sanitizers import sanitize_deed_body
+from .sanitizers import decode_deed_body
 from .tasks import _resolve_position
 from .validators import validate_attachment_extension
 
@@ -459,16 +457,7 @@ def mat_post(request):
 
 
 def _decode_body(request):
-    """Base64 orqali kelgan (WAF chetlab o'tilgan) body ni dekodlab,
-    MAJBURIY sanitizatsiya qiladi. Bo'sh yoki xato bo'lsa "" qaytaradi."""
-    body_encoded = (request.POST.get("body_encoded") or "").strip()
-    if not body_encoded:
-        return ""
-    try:
-        body = base64.b64decode(body_encoded).decode("utf-8").strip()
-    except (binascii.Error, UnicodeDecodeError, ValueError):
-        return ""
-    return sanitize_deed_body(body) if body else ""
+    return decode_deed_body(request.POST.get("body_encoded"))
 
 
 def _save_deed_pdf(deed):

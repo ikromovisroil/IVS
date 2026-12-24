@@ -251,6 +251,17 @@ class ReportsApiTests(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res["Content-Type"], "application/pdf")
 
+    @mock.patch("main.ajax_views.html_to_pdf_bytes", return_value=b"%PDF-1.4 test")
+    def test_pdf_encoded_body(self, pdf):
+        """Matn imzolashga yuborishdagi kabi Base64 da keladi; ochilgach baribir tozalanadi."""
+        self.login(self.worker)
+        enc = base64.b64encode("<b>Oʻzbekiston</b><script>alert(1)</script>".encode()).decode()
+        res = self.client.post(f"{URL}pdf/", {"body_encoded": enc, "orientation": "Landscape", "filename": "svod"})
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("<b>O‘zbekiston</b>", pdf.call_args.args[0])
+        self.assertNotIn("<script", pdf.call_args.args[0])
+        self.assertEqual(self.client.post(f"{URL}pdf/", {"body_encoded": "a"}).status_code, 400)
+
     # ── Imzolashga yuborish (main.views.*_post) ──
     def test_submit_error_message(self):
         self.login(self.worker)

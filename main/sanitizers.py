@@ -1,3 +1,5 @@
+import base64
+import binascii
 import re
 
 import bleach
@@ -63,3 +65,12 @@ def sanitize_deed_body(raw_html):
         protocols=["http", "https", "mailto"],
     )
     return normalize_uz_apostrophes(cleaner.clean(raw_html))
+
+
+def decode_deed_body(encoded) -> str:
+    """Base64 bilan kelgan (WAF HTML'ni to'smasligi uchun) hujjat matni: ochiladi va tozalanadi. Bo'sh/xato — ""."""
+    try:
+        body = base64.b64decode((encoded or "").strip()).decode("utf-8").strip()
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        return ""
+    return sanitize_deed_body(body) if body else ""

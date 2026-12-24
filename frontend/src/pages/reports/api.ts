@@ -98,13 +98,13 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
-/** main.ajax_views.download_pdf — tahrirlagichdagi HTML ni PDF qilib yuklab beradi. */
+/** main.ajax_views.download_pdf — tahrirlagichdagi HTML ni PDF qilib yuklab beradi (matn Base64 da ketadi). */
 export async function downloadPdf(bodyHtml: string, orientation: 'Portrait' | 'Landscape', filename: string) {
   const res = await fetch(`${API}/spa/reports/pdf/`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'X-CSRFToken': csrfToken(), 'X-Requested-With': 'XMLHttpRequest' },
-    body: new URLSearchParams({ body_html: bodyHtml, orientation, filename }),
+    body: new URLSearchParams({ body_encoded: encodeBody(bodyHtml), orientation, filename }),
   })
   const type = res.headers.get('content-type') || ''
   if (!res.ok) {
