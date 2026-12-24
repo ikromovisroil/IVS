@@ -1,18 +1,20 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { CellUser, DataTable, Pagination } from '../../ds'
+import { Button, CellUser, DataTable, Pagination } from '../../ds'
 import type { DataTableColumn } from '../../ds'
 import Page from '../../layout/Page'
 import DataState from '../../components/DataState'
-import { api } from '../../api/client'
-import { useMe } from '../../auth/me'
+import Modal from '../../components/Modal'
+import RowClick from '../../components/RowClick'
+import { ApiError, api } from '../../api/client'
+import { can, useMe } from '../../auth/me'
 import { useT } from '../../i18n'
 import { avatarColor, formatNumber, initials } from '../../lib/format'
 import { useUrlFilters } from '../../lib/useUrlFilters'
 import type { CategoryCount, MyTechnics, TechnicsRow } from './api'
 import { SPA } from './api'
-import { StatusTag } from './TechnicsDetail'
+import TechnicsDetail, { StatusTag, TechnicsCardView } from './TechnicsDetail'
+import HistoryDialog from './TechnicsHistory'
 import './technics.css'
 import ClipText from '../../components/ClipText'
 
@@ -49,11 +51,53 @@ function MyStats({ stats }: { stats: MyTechnics['stats'] }) {
   )
 }
 
+/**
+ * Tafsilot oynasi. Ma'lumot va "Xizmat tarixi" — /technics/:id sahifasi bilan bir xil qoidada:
+ * ko'rish doirasidagi texnika to'liq, aks holda QR kod sahifasidagi qisqa ma'lumot.
+ */
+function DetailModal({ item, onClose }: { item: TechnicsRow; onClose: () => void }) {
+  const t = useT()
+  const canView = can(useMe(), 'main.view_technics')
+  const [history, setHistory] = useState(false)
+  const full = useQuery({
+    queryKey: ['technics', 'item', String(item.id)],
+    queryFn: () => api<TechnicsRow>(`${SPA}/technics/${item.id}/`),
+    enabled: canView,
+    retry: (n, e) => !(e instanceof ApiError && [403, 404].includes(e.status)) && n < 2,
+  })
+  if (history) return <HistoryDialog item={item} onClose={() => setHistory(false)} />
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      icon="ri-cpu-line"
+      title="Texnika tafsiloti"
+      subtitle={item.name}
+      width={960}
+      footer={
+        <>
+          {full.data && (
+            <Button variant="stroke" size="lg" icon="ri-history-line" onClick={() => setHistory(true)}>
+              {t('Xizmat tarixi')}
+            </Button>
+          )}
+          <Button size="lg" onClick={onClose}>
+            {t('Yopish')}
+          </Button>
+        </>
+      }
+    >
+      {canView && !full.isError ? <TechnicsDetail t={item} /> : <TechnicsCardView c={item} />}
+    </Modal>
+  )
+}
+
 /** "Texnikalarim" (main/views.py:technics_get): o'z texnikalari, boss_employee bo'lsa bo'limdagi barcha texnikalar. */
 export default function MyTechnicsPage() {
   const t = useT()
   const me = useMe()
   const { page, setPage } = useUrlFilters([])
+  const [opened, setOpened] = useState<TechnicsRow | null>(null)
   const data = useQuery({
     queryKey: ['technics', 'mine', page],
     queryFn: () => api<MyTechnics>(`${SPA}/technics/mine/`, { query: { page } }),
@@ -93,7 +137,7 @@ export default function MyTechnicsPage() {
       width: '28%',
       render: (r) =>
         r.kind === 'head' ? (
-          <span className="type-label-sm ivs-muted">{t("Texnikasi yo'q xodimlar")}</span>
+          <span className="type-label-sm ivs-muted ivs-noact">{t("Texnikasi yo'q xodimlar")}</span>
         ) : r.kind === 'emp' ? (
           person(r.emp.full_name, r.emp.rank_name, r.emp.id)
         ) : !r.first ? null : r.tex.employee_name ? (
@@ -108,14 +152,10 @@ export default function MyTechnicsPage() {
       width: '28%',
       render: (r) =>
         r.kind === 'emp' ? (
-          <span className="ivs-muted">{t('Texnika biriktirilmagan')}</span>
+          <span className="ivs-muted ivs-noact">{t('Texnika biriktirilmagan')}</span>
         ) : r.kind === 'tex' ? (
           <div className="aui-cell-text">
-            <div className="aui-cell-primary">
-              <Link to={`/technics/${r.tex.id}`} className="ivs-link">
-                {r.tex.name}
-              </Link>
-            </div>
+            <div className="aui-cell-primary">{r.tex.name}</div>
             <div className="ivs-device-lines">
               {r.tex.extra_devices.map((d) => (
                 <div key={d.id}>
@@ -170,13 +210,16 @@ export default function MyTechnicsPage() {
     >
       <DataState isPending={data.isPending} isFetching={data.isFetching} error={data.error} empty={rows.length === 0} emptyText="Sizga texnika biriktirilmagan" emptyDescription="Ombor sizga texnika biriktirganda u shu yerda ko‘rinadi." emptyIcon="ri-macbook-line">
         {!!data.data?.stats.total && <MyStats stats={data.data.stats} />}
-        <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={64} minWidth={860} caption={t('Texnikalarim')} />
+        <RowClick rows={rows} onOpen={(r) => r.kind === 'tex' && setOpened(r.tex)}>
+          <DataTable rows={rows} columns={columns} getRowId={(r) => r.id} rowHeight={64} minWidth={860} caption={t('Texnikalarim')} />
+        </RowClick>
         {pageCount > 1 && (
           <div className="ivs-pager">
             <Pagination pageCount={pageCount} page={page} onChange={setPage} />
           </div>
         )}
       </DataState>
+      {opened && <DetailModal item={opened} onClose={() => setOpened(null)} />}
     </Page>
   )
 }
