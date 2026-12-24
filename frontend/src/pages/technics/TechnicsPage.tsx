@@ -2,7 +2,7 @@ import FilterBar from '../../components/FilterBar'
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge, Button, CellUser, DataTable, Pagination, Select } from '../../ds'
 import type { DataTableColumn } from '../../ds'
 import Page from '../../layout/Page'
@@ -188,17 +188,7 @@ export default function TechnicsPage() {
         row.kind === 'emp' ? <span className="ivs-muted ivs-noact">{t('Texnika biriktirilmagan')}</span> : tex((r) => (
         <div className="aui-cell-text">
           <div className="aui-cell-primary">
-            <Link
-              to={`/technics/${r.id}`}
-              className="ivs-link"
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                e.preventDefault()
-                setActive({ row: r, dialog: 'detail' })
-              }}
-            >
-              {r.name}
-            </Link>
+            {r.name}
             {r.is_online && (
               <Badge tone="sky" size="sm" icon="ri-router-line" className="ivs-inline-badge">
                 {t('tarmoq')}

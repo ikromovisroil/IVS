@@ -132,18 +132,7 @@ export default function ExtraDevicesPage() {
       width: '26%',
       render: (r) => (
         <div className="aui-cell-text">
-          <div className="aui-cell-primary">
-            <a
-              href="#"
-              className="ivs-link"
-              onClick={(e) => {
-                e.preventDefault()
-                setActive({ row: r, dialog: 'detail' })
-              }}
-            >
-              {r.name}
-            </a>
-          </div>
+          <div className="aui-cell-primary">{r.name}</div>
           <div className="aui-cell-secondary">{[r.category_name, r.parametr].filter(Boolean).join(' · ') || ''}</div>
         </div>
       ),

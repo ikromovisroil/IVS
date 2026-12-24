@@ -373,6 +373,9 @@ const ru: Record<string, string> = {
   'Oldingi egasi': 'Прежний владелец',
   'Hozirgi egasi': 'Текущий владелец',
   'Boshlanishi yozilmagan': 'Начало не записано',
+  "Ko'rsatilgan xizmatlar": 'Оказанные услуги',
+  Xizmat: 'Обслуживание',
+  'Xodimga biriktirilmagan': 'Не закреплена за сотрудником',
   'hozirgacha': 'по настоящее время',
   'Biriktirgan': 'Закрепил(а)',
 }
