@@ -39,7 +39,7 @@ type Dialog = 'detail' | 'edit' | 'assign' | 'attach' | 'detach' | 'delete'
 
 /** Jadval qatori: uskuna, "Texnikasi yo'q xodimlar" sarlavhasi yoki texnikasi yo'q xodim */
 type Row =
-  | { kind: 'tex'; id: string; tex: TechnicsRow }
+  | { kind: 'tex'; id: string; n: number; tex: TechnicsRow }
   | { kind: 'head'; id: string }
   | { kind: 'emp'; id: string; n: number; emp: MyTechnics['employees_without_technics'][number] }
 
@@ -116,27 +116,20 @@ export default function TechnicsPage() {
     },
   })
 
-  // Eski jadval: xodim bo'yicha guruhlanadi, T/r va F.I.O guruhning birinchi qatorida
-  const groups = useMemo(() => {
-    const first = new Map<number, number>()
-    let g = 0
-    rows.forEach((r, i) => {
-      if (i === 0 || (rows[i - 1].employee ?? 0) !== (r.employee ?? 0)) first.set(r.id, ++g)
-    })
-    return first
-  }, [rows])
+  // Xodim bo'yicha guruhlanadi: F.I.O faqat guruhning birinchi qatorida (T/r esa har bir texnikada)
+  const groups = useMemo(() => new Set(rows.filter((r, i) => i === 0 || (rows[i - 1].employee ?? 0) !== (r.employee ?? 0)).map((r) => r.id)), [rows])
 
-  // Texnikasi yo'q xodimlar — faqat oxirgi sahifada (backend shunda yuboradi)
+  // T/r — texnikalar soni bo'yicha, sahifalar bo'ylab uzluksiz.
+  // Texnikasi yo'q xodimlar — faqat oxirgi sahifada (backend shunda yuboradi), o'z raqami bilan 1 dan
   const tableRows = useMemo<Row[]>(() => {
-    const out: Row[] = rows.map((r) => ({ kind: 'tex', id: `t${r.id}`, tex: r }))
+    const out: Row[] = rows.map((r, i) => ({ kind: 'tex', id: `t${r.id}`, n: (page - 1) * PAGE_SIZE + i + 1, tex: r }))
     const without = list.data?.employees_without_technics ?? []
     if (without.length) {
       out.push({ kind: 'head', id: 'head' })
-      const base = (page - 1) * PAGE_SIZE + groups.size
-      without.forEach((e, i) => out.push({ kind: 'emp', id: `e${e.id}`, n: base + i + 1, emp: e }))
+      without.forEach((e, i) => out.push({ kind: 'emp', id: `e${e.id}`, n: i + 1, emp: e }))
     }
     return out
-  }, [rows, list.data, page, groups])
+  }, [rows, list.data, page])
 
   const actionsFor = (r: TechnicsRow): MenuAction[] => {
     const open = (dialog: Dialog) => () => setActive({ row: r, dialog })
@@ -162,7 +155,7 @@ export default function TechnicsPage() {
       key: 'n',
       label: t('T/r'),
       width: '5%',
-      render: (row) => (row.kind === 'emp' ? row.n : row.kind === 'tex' && groups.has(row.tex.id) ? (page - 1) * PAGE_SIZE + (groups.get(row.tex.id) ?? 0) : ''),
+      render: (row) => (row.kind === 'head' ? '' : row.n),
     },
     {
       key: 'employee_name',

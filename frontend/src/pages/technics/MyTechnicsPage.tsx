@@ -19,7 +19,7 @@ import ClipText from '../../components/ClipText'
 const PAGE_SIZE = 20
 
 type Row =
-  | { kind: 'tex'; id: string; tex: TechnicsRow; group?: number }
+  | { kind: 'tex'; id: string; n: number; tex: TechnicsRow; first: boolean }
   | { kind: 'head'; id: string }
   | { kind: 'emp'; id: string; n: number; emp: MyTechnics['employees_without_technics'][number] }
 
@@ -38,17 +38,16 @@ export default function MyTechnicsPage() {
   const rows = useMemo<Row[]>(() => {
     const list = data.data?.results ?? []
     const out: Row[] = []
-    let g = 0
+    // T/r — har bir texnikada (sahifalar bo'ylab uzluksiz); F.I.O faqat xodimning birinchi texnikasida
     list.forEach((t, i) => {
       const first = i === 0 || (list[i - 1].employee ?? 0) !== (t.employee ?? 0)
-      out.push({ kind: 'tex', id: `t${t.id}`, tex: t, group: first ? ++g : undefined })
+      out.push({ kind: 'tex', id: `t${t.id}`, n: (page - 1) * PAGE_SIZE + i + 1, tex: t, first })
     })
-    // Texnikasi yo'q xodimlar — faqat oxirgi sahifada (saytdagidek)
+    // Texnikasi yo'q xodimlar — faqat oxirgi sahifada, o'z raqami bilan 1 dan
     const without = data.data?.employees_without_technics ?? []
     if (page >= pageCount && without.length) {
       out.push({ kind: 'head', id: 'head' })
-      const base = (page - 1) * PAGE_SIZE + list.length
-      without.forEach((e, i) => out.push({ kind: 'emp', id: `e${e.id}`, n: base + i + 1, emp: e }))
+      without.forEach((e, i) => out.push({ kind: 'emp', id: `e${e.id}`, n: i + 1, emp: e }))
     }
     return out
   }, [data.data, page, pageCount])
@@ -60,7 +59,7 @@ export default function MyTechnicsPage() {
       key: 'n',
       label: t('T/r'),
       width: '6%',
-      render: (r) => (r.kind === 'tex' ? (r.group ? (page - 1) * PAGE_SIZE + r.group : '') : r.kind === 'emp' ? r.n : ''),
+      render: (r) => (r.kind === 'head' ? '' : r.n),
     },
     {
       key: 'fio',
@@ -71,7 +70,7 @@ export default function MyTechnicsPage() {
           <span className="type-label-sm ivs-muted">{t("Texnikasi yo'q xodimlar")}</span>
         ) : r.kind === 'emp' ? (
           person(r.emp.full_name, r.emp.rank_name, r.emp.id)
-        ) : !r.group ? null : r.tex.employee_name ? (
+        ) : !r.first ? null : r.tex.employee_name ? (
           person(r.tex.employee_name, r.tex.employee_rank, r.tex.employee ?? 0)
         ) : (
           <CellUser name={t('Biriktirilmagan#ombor')} initials="—" color="gray" />
