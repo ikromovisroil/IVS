@@ -200,7 +200,6 @@ const ru: Record<string, string> = {
   "Bo'limingizdagi texnikalar va ularning egalari.": 'Техника вашего подразделения и её владельцы.',
   'Sizga biriktirilgan texnikalar.': 'Техника, закреплённая за вами.',
   "Texnikasi yo'q xodimlar": 'Сотрудники без техники',
-  "qo'shimcha qurilma": 'доп. устройство',
   'Texnika biriktirilmagan': 'Техника не закреплена',
   "Ma'lumot topilmadi.": 'Данные не найдены.',
 

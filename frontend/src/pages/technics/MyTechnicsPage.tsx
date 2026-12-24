@@ -26,24 +26,24 @@ type Row =
 /** Jami texnika va har bir kategoriyadan nechta. Monitor kabi qo'shimcha qurilmalar jamiga kirmaydi. */
 function MyStats({ stats }: { stats: MyTechnics['stats'] }) {
   const t = useT()
-  const tile = (key: string, label: string, count: number, note: string) => (
+  const tile = (key: string, label: string, count: number) => (
     <div key={key}>
       <div className="ivs-stat-label">{label}</div>
       <div className="ivs-stat-value">
         {formatNumber(count)}
-        <small>{note}</small>
+        <small>{t('dona')}</small>
       </div>
     </div>
   )
-  const byCategory = (prefix: string, items: CategoryCount[], note: string) =>
-    items.map((c) => tile(`${prefix}${c.name ?? ''}`, c.name || t('Kategoriyasiz'), c.count, note))
+  const byCategory = (prefix: string, items: CategoryCount[]) =>
+    items.map((c) => tile(`${prefix}${c.name ?? ''}`, c.name || t('Kategoriyasiz'), c.count))
 
   return (
     <div className="ivs-my-stats">
       <div>
-        {tile('total', t('Jami texnika'), stats.total, t('dona'))}
-        {byCategory('c', stats.categories, t('dona'))}
-        {byCategory('d', stats.devices, t("qo'shimcha qurilma"))}
+        {tile('total', t('Jami texnika'), stats.total)}
+        {byCategory('c', stats.categories)}
+        {byCategory('d', stats.devices)}
       </div>
     </div>
   )
