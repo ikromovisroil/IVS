@@ -17,7 +17,7 @@ import { formatNumber, shortName } from '../../lib/format'
 import { useUrlFilters } from '../../lib/useUrlFilters'
 import { money } from '../technics/util'
 import type { ReportRow } from './api'
-import { MOVEMENT_STATUS, useReportEmployees } from './api'
+import { useReportEmployees } from './api'
 import { openPdf } from '../../lib/pdf'
 import MaterialTabs from './MaterialTabs'
 import '../technics/technics.css'
@@ -158,7 +158,7 @@ export default function MovementsPage() {
                   label: t('Holati'),
                   render: (m) => (
                     <div className="aui-cell-text" title={m.body || undefined}>
-                      <div>{lang === 'ru' && MOVEMENT_STATUS[m.status] ? t(MOVEMENT_STATUS[m.status]) : m.status_display}</div>
+                      <div>{t(m.status_display)}</div>
                       {m.order_id && <div className="aui-cell-secondary">#{m.order_id}</div>}
                     </div>
                   ),

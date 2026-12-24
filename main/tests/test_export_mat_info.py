@@ -72,6 +72,8 @@ class MaterialReportXlsxTests(TestCase):
         moves = next(r for r in rows if r["id"] == mat.id)["movements"]
         self.assertEqual([m["order_id"] for m in moves], [None, with_act.id, with_act.id, without.id])
         self.assertEqual([[a["type"] for a in m["acts"]] for m in moves], [[], ["Akt", "Talabnoma"], [], []])
+        self.assertEqual([m["status_display"] for m in moves],
+                         ["Ariza orqali berildi", "Ariza orqali berildi", "Omborga qaytarildi", "Ariza orqali berildi"])
         self.assertTrue(moves[1]["acts"][0]["signed"])
         self.assertTrue(moves[1]["acts"][0]["file"].endswith("deed/a.pdf"))
 

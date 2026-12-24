@@ -115,7 +115,7 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
             "income": mv.income,
             "outcome": mv.outcome,
             "status": mv.status,
-            "status_display": mv.get_status_display(),
+            "status_display": mv.status_label,
             "body": mv.body,
             "order_id": order_of[mv.pk],
             "acts": acts.get(order_of[mv.pk], []) if mv.outcome else [],   # qaytarilgan materialda hujjat yo'q

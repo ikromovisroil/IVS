@@ -40,6 +40,7 @@ const ru: Record<string, string> = {
   "O'chirildi": 'Удалено',
   Biriktirildi: 'Закреплено',
   'Ariza orqali berildi': 'Выдано по заявке',
+  'Omborga qaytarildi': 'Возвращено на склад',
   'Xizmat ko‘rsatildi': 'Обслуживание выполнено',
 
   // Umumiy tugma va amallar

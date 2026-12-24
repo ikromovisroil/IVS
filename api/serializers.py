@@ -972,7 +972,7 @@ class MaterialMovementSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     material_name = serializers.CharField(source='material.name', read_only=True)
     employee_name = serializers.CharField(source='employee.full_name', read_only=True)
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    status_display = serializers.CharField(source='status_label', read_only=True)
 
     class Meta:
         model = MaterialMovement

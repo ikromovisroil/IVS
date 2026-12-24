@@ -1182,8 +1182,15 @@ class MaterialMovement(MaterialSnapshotMixin, models.Model):
             kwargs["update_fields"] = list(update_fields) + [f for f in filled if f not in update_fields]
         super().save(*args, **kwargs)
 
+    @property
+    def status_label(self):
+        """Foydalanuvchiga ko'rinadigan holat: ariza bo'yicha kirim — material omborga qaytgani ("berildi" emas)."""
+        if self.status == "order" and self.income:
+            return "Omborga qaytarildi"
+        return self.get_status_display()
+
     def __str__(self):
-        return f"{self.get_status_display()} | {self.material} | {self.employee}"
+        return f"{self.status_label} | {self.material} | {self.employee}"
 
     class Meta:
         db_table = 'material_movement'

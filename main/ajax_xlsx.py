@@ -169,7 +169,7 @@ def export_mat_info_xlsx(request):
             mv.employee.full_name if mv.employee else "-",
             mv.income or 0,
             mv.outcome or 0,
-            mv.get_status_display(),
+            mv.status_label,
         ])
     for col in range(1, len(headers2) + 1):
         ws2.column_dimensions[get_column_letter(col)].width = 22
