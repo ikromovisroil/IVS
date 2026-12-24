@@ -40,6 +40,41 @@ class MaterialReportXlsxTests(TestCase):
         self.assertEqual([c.value for c in ws[5]][5:], [7, 0, 2, 5])
         self.assertEqual([c.value for c in ws[6]][5:], [1400, 0, 400, 1000])
 
+    def test_linked_responsible_person_in_report(self):
+        """Materiallar sahifasidagidek: biriktirilgan moddiy javobgar (sherigi) kirim-chiqimda ham tanlanadi."""
+        from main.models import MaterialUser
+        _, partner = make_employee(self.emp.organization, self.emp.region, last="Sherik")
+        Material.objects.create(name="C material", organization=self.emp.organization, employee=partner, number=3, price=10)
+        today = timezone.localdate()
+        params = {"employee": partner.id, "date1": today.replace(day=1).isoformat(), "date2": today.isoformat()}
+        self.assertEqual(self.client.get("/api/v1/materials/report/", params).status_code, 403)
+
+        MaterialUser.objects.create(sender=partner).receiver.add(self.emp)
+        ids = [e["id"] for e in self.client.get("/api/v1/materials/report/employees/").json()]
+        self.assertEqual(sorted(ids), sorted([self.emp.id, partner.id]))
+        r = self.client.get("/api/v1/materials/report/", params)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([row["name"] for row in r.json()["results"]], ["C material"])
+        self.assertEqual(self.client.get(URL, params).status_code, 200)
+
+    def test_order_movement_shows_act(self):
+        """Ariza orqali berilgan materialda arizaning akti chiqadi; rad etilgan akt, talabnoma va qaytarish — yo'q."""
+        from main.models import Deed, Order
+        mat = Material.objects.get(name="B material")
+        with_act, without = (Order.objects.create(sender=self.emp) for _ in range(2))
+        for status, sender_status in (("act", "approved"), ("act", "rejected"), ("petition", "approved")):
+            deed = Deed.objects.create(status=status, status_sender=sender_status, sender=self.emp, file="deed/a.pdf")
+            deed.orders.add(with_act)
+        MaterialMovement.objects.create(material=mat, outcome=1, status="order", body=f"Ariza #{with_act.id} orqali berildi")
+        MaterialMovement.objects.create(material=mat, income=1, status="order", body=f"Ariza #{with_act.id} - ortiqcha qaytarildi")
+        MaterialMovement.objects.create(material=mat, outcome=1, status="order", body=f"Ariza #{without.id} orqali berildi")
+        rows = self.client.get("/api/v1/materials/report/", {"employee": self.emp.id}).json()["results"]
+        moves = next(r for r in rows if r["id"] == mat.id)["movements"]
+        self.assertEqual([m["order_id"] for m in moves], [None, with_act.id, None, without.id])
+        self.assertEqual([len(m["acts"]) for m in moves], [0, 1, 0, 0])
+        self.assertTrue(moves[1]["acts"][0]["signed"])
+        self.assertTrue(moves[1]["acts"][0]["file"].endswith("deed/a.pdf"))
+
     def test_total_sum_row_at_the_end(self):
         ws = self.sheet()
         last = ws.max_row

@@ -79,6 +79,9 @@ export interface Movement {
   status: string
   status_display: string
   body: string | null
+  /** Ariza orqali berilgan bo'lsa — ariza raqami va uning rad etilmagan aktlari */
+  order_id: number | null
+  acts: { id: number; code: string | null; file: string; signed: boolean }[]
 }
 
 export interface ReportRow {

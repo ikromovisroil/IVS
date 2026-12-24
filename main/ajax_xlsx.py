@@ -40,18 +40,10 @@ def export_mat_info_xlsx(request):
 
     employee_id = int(employee_id_raw)
 
-    # Ekrandagi bilan bir xil ruxsat doirasi: o'ziniki yoki
-    # "all_material_employee" bo'lsa o'z tashkilotidagi shop_employee'lar.
-    perm = Permission.objects.get(codename="shop_employee", content_type__app_label="main")
-    if request.user.has_perm("main.all_material_employee"):
-        allowed_ids = set(
-            Employee.objects.filter(
-                Q(user__groups__permissions=perm) | Q(user__user_permissions=perm),
-                organization=employee.organization,
-            ).values_list("id", flat=True)
-        )
-    else:
-        allowed_ids = {employee.id}
+    # Ekrandagi bilan bir xil ruxsat doirasi (o'zi, biriktirilgan moddiy javobgarlar yoki
+    # "all_material_employee" bo'lsa o'z tashkilotidagi shop_employee'lar)
+    from api.material_report import allowed_report_employees
+    allowed_ids = set(allowed_report_employees(request.user, employee).values_list("id", flat=True))
 
     if employee_id not in allowed_ids:
         raise PermissionDenied("Bu xodim bo'yicha ruxsat yo'q")

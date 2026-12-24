@@ -3,6 +3,7 @@ Material kirim-chiqim hisoboti (saytdagi mat_info) — JSON uchun.
 Hisob-kitob main/views.py:mat_info bilan bir xil; farqi: xodim tanlovi saytdagi ro'yxat doirasi bilan
 (o'zi yoki all_material_employee bo'lsa tashkilotdagi shop_employee xodimlar) serverda ham tekshiriladi.
 """
+import re
 from datetime import datetime, time
 
 from django.contrib.auth.models import Permission
@@ -12,11 +13,18 @@ from django.utils.dateparse import parse_date
 from django.utils.timezone import make_aware
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from main.models import Employee, Material, MaterialMovement
+from main.models import Deed, Employee, Material, MaterialMovement, MaterialUser
+
+# Ariza orqali berilgan harakatda ariza raqami faqat izohda turadi: "Ariza #123 orqali berildi"
+ORDER_BODY_RE = re.compile(r"^Ariza #(\d+)\b")
 
 
 def allowed_report_employees(user, employee):
-    """Hisobotda tanlash mumkin bo'lgan xodimlar (saytdagi mat_info dropdown'i)."""
+    """
+    Hisobotda tanlash mumkin bo'lgan xodimlar — "Materiallar" sahifasidagi "Xodim" ro'yxati bilan bir xil
+    (MaterialViewSet._visible_employee_ids): all_material_employee — tashkilotdagi shop_employee xodimlar;
+    aks holda — o'zi va unga MaterialUser orqali biriktirilgan moddiy javobgarlar (sherigi).
+    """
     if user.has_perm("main.all_material_employee"):
         perm = Permission.objects.filter(codename="shop_employee", content_type__app_label="main").first()
         if not perm:
@@ -25,7 +33,8 @@ def allowed_report_employees(user, employee):
             Q(user__groups__permissions=perm) | Q(user__user_permissions=perm),
             organization=employee.organization,
         ).distinct()
-    return Employee.objects.filter(id=employee.id)
+    linked = MaterialUser.objects.filter(receiver=employee, sender__isnull=False).values("sender_id")
+    return Employee.objects.filter(Q(id=employee.id) | Q(id__in=linked))
 
 
 def parse_period(params):
@@ -41,6 +50,34 @@ def parse_period(params):
     if d1 > d2:
         raise ValidationError({"date1": "Boshlanish sanasi tugash sanasidan katta bo'lishi mumkin emas"})
     return d1, d2
+
+
+def _given_order_id(mv):
+    """Ariza orqali BERILGAN (chiqim) harakatning ariza raqami; qaytarilgan yoki boshqa harakatda — None."""
+    if mv.status != "order" or not mv.outcome:
+        return None
+    match = ORDER_BODY_RE.match(mv.body or "")
+    return int(match.group(1)) if match else None
+
+
+def acts_by_order(order_ids):
+    """{ariza id: [akt, ...]} — rad etilmagan, fayli bor aktlar (bitta ariza akti ham, davr bo'yicha umumiy akt ham)."""
+    out = {}
+    if not order_ids:
+        return out
+    links = (
+        Deed.orders.through.objects.filter(order_id__in=order_ids, deed__status="act")
+        .exclude(Q(deed__status_sender="rejected") | Q(deed__status_receiver="rejected"))
+        .select_related("deed").order_by("deed_id")
+    )
+    for link in links:
+        deed = link.deed
+        if not deed.file:
+            continue
+        signed = deed.status_sender == "approved" and (not deed.receiver_id or deed.status_receiver == "approved")
+        out.setdefault(link.order_id, []).append(
+            {"id": deed.id, "code": deed.code, "file": deed.file.url, "signed": signed})
+    return out
 
 
 def build_report(user, employee, employee_id, date1, date2, name=""):
@@ -64,7 +101,10 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
         )
     }
     movements_by_material = {}
-    for mv in movements_qs.select_related("employee", "user").order_by("date_creat"):
+    movements = list(movements_qs.select_related("employee", "user").order_by("date_creat"))
+    order_of = {mv.pk: _given_order_id(mv) for mv in movements}
+    acts = acts_by_order({pk for pk in order_of.values() if pk})
+    for mv in movements:
         movements_by_material.setdefault(mv.material_id, []).append({
             "date": mv.date_creat,
             "user": mv.user.full_name if mv.user_id else None,
@@ -74,6 +114,8 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
             "status": mv.status,
             "status_display": mv.get_status_display(),
             "body": mv.body,
+            "order_id": order_of[mv.pk],
+            "acts": acts.get(order_of[mv.pk], []),
         })
 
     materials = (

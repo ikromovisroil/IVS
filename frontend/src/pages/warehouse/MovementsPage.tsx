@@ -18,6 +18,7 @@ import { useUrlFilters } from '../../lib/useUrlFilters'
 import { money } from '../technics/util'
 import type { ReportRow } from './api'
 import { MOVEMENT_STATUS, useReportEmployees } from './api'
+import { openPdf } from '../../lib/pdf'
 import MaterialTabs from './MaterialTabs'
 import '../technics/technics.css'
 import './warehouse.css'
@@ -143,7 +144,7 @@ export default function MovementsPage() {
               rows={open.movements.map((m, i) => ({ ...m, i }))}
               getRowId={(m) => m.i}
               rowHeight={52}
-              minWidth={960}
+              minWidth={920}
               caption={t('Harakatlar')}
               columns={[
                 { key: 'i', label: t('T/r'), width: '6%', render: (m) => m.i + 1 },
@@ -153,6 +154,28 @@ export default function MovementsPage() {
                 { key: 'income', label: t('Kirim'), width: '9%', align: 'right', render: (m) => m.income ?? 0 },
                 { key: 'outcome', label: t('Chiqim'), width: '9%', align: 'right', render: (m) => m.outcome ?? 0 },
                 { key: 'status', label: t('Holati'), render: (m) => <span title={m.body || undefined}>{lang === 'ru' && MOVEMENT_STATUS[m.status] ? t(MOVEMENT_STATUS[m.status]) : m.status_display}</span> },
+                {
+                  key: 'act',
+                  label: t('Akt'),
+                  width: 110,
+                  render: (m) =>
+                    m.acts.length > 0 && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                        {m.acts.map((a) => (
+                          <Button
+                            key={a.id}
+                            variant="stroke"
+                            size="sm"
+                            icon="ri-file-pdf-2-line"
+                            title={`${t('Ariza')} #${m.order_id} · ${a.code ?? ''} · ${t(a.signed ? 'Imzolangan' : 'Kutilmoqda')}`}
+                            onClick={() => openPdf(a.file, `${t('Akt')} ${a.code ?? ''}`)}
+                          >
+                            {t('Akt')}
+                          </Button>
+                        ))}
+                      </div>
+                    ),
+                },
               ]}
             />
           ) : (
