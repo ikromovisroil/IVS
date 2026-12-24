@@ -1,4 +1,5 @@
 """api/spa/messages.py — "Xabarlar": ro'yxatlar, hujjat, E-IMZO bilan tasdiqlashni boshlash, flash, sonlar, holat."""
+import base64
 import shutil
 import tempfile
 
@@ -292,6 +293,27 @@ class MessagesSpaTests(TestCase):
                 f"/api/v1/deeds/{deed.id}/", {"sender": self.other.id, "body": "<p>yangi</p>"}, format="json")
         self.assertEqual(r.status_code, 200, r.content)
         self.assertTrue(DeedConsent.objects.filter(deed=deed, employee=self.agreer).exists())
+
+    def test_edit_encoded_body(self):
+        # Sayt tahrirlangan matnni Base64 da yuboradi; server ochib, tozalab saqlaydi
+        from unittest import mock
+        deed, *_ = self._edit_deed("act", self.signer)
+        url = f"/api/v1/deeds/{deed.id}/"
+        enc = base64.b64encode("<p>Янги матн — o‘zgardi</p><script>alert(1)</script>".encode()).decode()
+        with mock.patch("api.views.deed_to_pdf_bytes", return_value=pdf_bytes()), \
+                mock.patch("api.views.add_text_watermark_pdf_bytes", side_effect=lambda b, *a, **k: b):
+            r = self.api(self.creator_user).patch(url, {"sender": self.other.id, "body_encoded": enc}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        deed.refresh_from_db()
+        self.assertIn("<p>Янги матн — o‘zgardi</p>", deed.body)
+        self.assertNotIn("<script", deed.body)
+        # buzuq yoki bo'sh matn hujjatni o'zgartirmaydi
+        before = deed.body
+        for bad in ("a", ""):
+            r = self.api(self.creator_user).patch(url, {"body_encoded": bad}, format="json")
+            self.assertEqual(r.status_code, 400, bad)
+        deed.refresh_from_db()
+        self.assertEqual(deed.body, before)
 
     # ---------- kelishuvchi qo'shish ----------
 

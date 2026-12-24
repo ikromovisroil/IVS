@@ -814,6 +814,9 @@ class DeedUpdateSerializer(serializers.Serializer):
     sender = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all(), required=False)
     receiver = serializers.PrimaryKeyRelatedField(queryset=Employee.objects.all(), required=False)
     body = serializers.CharField(required=False, allow_blank=False)
+    body_encoded = serializers.CharField(
+        required=False, allow_blank=True, write_only=True,
+        help_text="`body` ning Base64 (UTF-8) ko'rinishi — sayt shuni yuboradi, WAF HTML'ni to'smasligi uchun. Ikkalasi kelsa, shu olinadi.")
     agreements = serializers.ListField(child=serializers.IntegerField(), required=False)
 
     def validate_body(self, value):
@@ -822,6 +825,14 @@ class DeedUpdateSerializer(serializers.Serializer):
         if not value:
             raise serializers.ValidationError("Hujjat matni bo'sh bo'lmasin")
         return value
+
+    def validate(self, attrs):
+        from main.sanitizers import decode_deed_body
+        if "body_encoded" in attrs:
+            attrs["body"] = decode_deed_body(attrs.pop("body_encoded"))
+            if not attrs["body"]:
+                raise serializers.ValidationError({"body": "Hujjat matni bo'sh bo'lmasin"})
+        return attrs
 
 
 class DeedConsentAddSerializer(serializers.Serializer):

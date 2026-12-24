@@ -1,5 +1,6 @@
 // "Hisobotlar" bo'limi API si: /api/v1/spa/reports/ (api/spa/reports.py).
 // Ma'lumot main/ajax_views.py dagi eski AJAX funksiyalaridan o'zgarishsiz keladi (data/<name>/).
+import { encodeBody } from '../../components/richText'
 import { useQuery } from '@tanstack/react-query'
 import { API, ApiError, api } from '../../api/client'
 
@@ -120,14 +121,6 @@ export async function downloadPdf(bodyHtml: string, orientation: 'Portrait' | 'L
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
-}
-
-/** UTF-8 matnni Base64 ga (eski forma: body_encoded — WAF chetlab o'tish uchun). */
-export function encodeBody(html: string): string {
-  const bytes = new TextEncoder().encode(html)
-  let bin = ''
-  bytes.forEach((b) => (bin += String.fromCharCode(b)))
-  return btoa(bin)
 }
 
 /** main/views.py dagi *_post — Deed yaratib imzolashga yuboradi. */

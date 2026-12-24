@@ -56,6 +56,14 @@ export function htmlOf(el: HTMLElement | null | undefined): string {
   return (editor ? editor.getContent() : el.innerHTML).trim()
 }
 
+/** Hujjat matni serverga doim shu ko'rinishda (body_encoded) ketadi: UTF-8 → Base64, WAF HTML ni to'smasligi uchun. */
+export function encodeBody(html: string): string {
+  const bytes = new TextEncoder().encode(html)
+  let bin = ''
+  bytes.forEach((b) => (bin += String.fromCharCode(b)))
+  return btoa(bin)
+}
+
 const PLUGINS =
   'preview searchreplace autolink directionality code visualblocks visualchars fullscreen image link table charmap pagebreak nonbreaking anchor insertdatetime advlist lists wordcount help'
 const TOOLBAR =

@@ -6,7 +6,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import { useToast } from '../../components/toast'
 import { ApiError, api } from '../../api/client'
 import { useT } from '../../i18n'
-import { htmlOf, useRichEdit } from '../../components/richText'
+import { encodeBody, htmlOf, useRichEdit } from '../../components/richText'
 import { ExecuteShell } from './ExecutePages'
 import './orders.css'
 import { clip } from '../../lib/format'
@@ -16,14 +16,6 @@ interface DeedData {
   employees: { id: number; full_name: string; rank: string | null }[]
   /** Hujjat matni (HTML) — server shablonidan, tozalangan */
   body: string
-}
-
-/** UTF-8 matnni Base64 ga (eski sahifadagidek: WAF/firewall HTML ni to'smasligi uchun). */
-function toBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text)
-  let bin = ''
-  bytes.forEach((b) => (bin += String.fromCharCode(b)))
-  return btoa(bin)
 }
 
 /** /orders/execute/archive/:id/deed — order_receiver_deed: aktni imzolashga yuborish. */
@@ -71,7 +63,7 @@ export default function DeedPage() {
     mutationFn: () =>
       api<{ id: number; file: string | null }>(`/spa/orders/${id}/deed/`, {
         method: 'POST',
-        body: JSON.stringify({ sender: signer, message: message.trim() || null, body_encoded: toBase64(htmlOf(doc.current)) }),
+        body: JSON.stringify({ sender: signer, message: message.trim() || null, body_encoded: encodeBody(htmlOf(doc.current)) }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['orders'] })

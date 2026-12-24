@@ -8,7 +8,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import { useToast } from '../../components/toast'
 import { ApiError, api } from '../../api/client'
 import { useT } from '../../i18n'
-import { htmlOf, useRichEdit } from '../../components/richText'
+import { encodeBody, htmlOf, useRichEdit } from '../../components/richText'
 import { SPA, useDeed, useRefresh } from './api'
 import MultiPicker from './MultiPicker'
 import type { Deed, EditOptions, EmployeeOption } from './types'
@@ -110,7 +110,7 @@ function EditForm({ deed, options }: { deed: Deed; options: EditOptions }) {
     mutationFn: () => {
       const body: Record<string, unknown> = {
         sender: form.sender,
-        body: htmlOf(editor.current),
+        body_encoded: encodeBody(htmlOf(editor.current)),
       }
       // Aktda kelishuvchilar tanlanmaydi (yaratishdagidek: arizalardan avtomatik) — ular o'zgarmaydi
       if (pickAgreements) body.agreements = form.agreements.filter((a) => a !== form.sender && a !== form.receiver)
