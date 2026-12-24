@@ -32,7 +32,7 @@ from main.push_views import (
     send_push_notification,
 )
 from main.order_views import _assignee_candidates, _restore_given_materials
-from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _can_remove_consent, _deed_consent_scope
+from main.views import _save_deed_pdf, _deed_consents_open, _can_add_consents, _deed_consent_scope
 from main.deed_flow import (
     DeedFlowError, NOT_SENT_MESSAGE, ROLES as DEED_SIGNER_ROLES, hold_until_sent, pending_sign_q,
     send_to_sign as deed_send_to_sign, signer_q,

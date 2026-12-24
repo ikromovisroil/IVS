@@ -14,6 +14,7 @@ from .services import restore_message
 class ConversationAdmin(admin.ModelAdmin):
     list_display = ("id", "kind", "participant_1", "participant_2", "date_edit")
     list_filter = ("kind",)
+    list_select_related = ("participant_1", "participant_2")
     search_fields = (
         "participant_1__last_name", "participant_1__first_name",
         "participant_2__last_name", "participant_2__first_name",
@@ -35,6 +36,7 @@ class ConversationAdmin(admin.ModelAdmin):
 class MessageAdmin(admin.ModelAdmin):
     list_display = ("id", "conversation", "sender", "is_ai", "is_edited", "is_deleted", "date_creat")
     list_filter = ("is_ai", "is_deleted")
+    list_select_related = ("conversation__participant_1", "conversation__participant_2", "sender")
     search_fields = ("body",)
     autocomplete_fields = ("conversation", "sender")
     ordering = ("-date_creat", "-id")

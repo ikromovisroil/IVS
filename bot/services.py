@@ -95,11 +95,6 @@ def save_employee_phone(employee: Employee, phone_number: str) -> None:
     employee.save(update_fields=["phone"])
 
 
-@dataclass
-class MenuFlags:
-    pass
-
-
 # ---------------------------------------------------------------------------
 # TASHKILOT TURI BO'YICHA YORDAMCHI FUNKSIYALAR
 # ---------------------------------------------------------------------------

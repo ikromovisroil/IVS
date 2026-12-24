@@ -10,6 +10,7 @@ from django.core.files import File
 from django.db import models, transaction
 from django.urls import reverse
 from core.device import DEVICE_CHOICES, current_device
+from core.uploads import deed_path
 
 
 # Organizator.
@@ -1051,7 +1052,7 @@ class Deed(models.Model):
         ('service', 'Sarf material'),
     ], default='act', db_index=True)
 
-    file = models.FileField(upload_to='deed/', validators=[validate_file_extension])
+    file = models.FileField(upload_to=deed_path, validators=[validate_file_extension])
     code = models.CharField(max_length=10, null=True, blank=True, unique=True, db_index=True)
     orders = models.ManyToManyField(Order, related_name='deeds', blank=True)
 
@@ -1153,7 +1154,7 @@ class Deed(models.Model):
 
 class DeedFiles(models.Model):
     deed = models.ForeignKey(Deed, on_delete=models.CASCADE, null=True,blank=True,db_index=True)
-    file = models.FileField(upload_to='deed/', validators=[validate_attachment_extension])
+    file = models.FileField(upload_to=deed_path, validators=[validate_attachment_extension])
     date_creat = models.DateTimeField(auto_now_add=True)
     date_edit = models.DateTimeField(auto_now=True)
 

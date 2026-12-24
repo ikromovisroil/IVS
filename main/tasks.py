@@ -20,8 +20,6 @@ def process_faceid_result(record_id, callback_code):
 # =========================================================
 # KONSTANTALAR
 # =========================================================
-DEFAULT_REGION_ID = 3
-
 SYNC_LOCK_KEY = "sync_all_employees_lock"
 SYNC_LOCK_TIMEOUT = 60 * 60  # 1 soat
 

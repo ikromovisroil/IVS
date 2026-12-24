@@ -4,7 +4,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
-from main.models import Deed, Order
+from main.models import Deed, Material, MaterialCategory, Order
 from main.testing import make_employee, make_goal, make_org, make_region
 
 
@@ -45,6 +45,16 @@ class AdminChangelistQueriesTests(TestCase):
                 deed.orders.add(order)
         self._grow(make, "/ivc_service_admin_panel/main/order/")
         self._grow(make, "/ivc_service_admin_panel/main/deed/")
+
+    def test_material_lists_have_no_n_plus_one(self):
+        def make(n):
+            for i in range(n):
+                parent = MaterialCategory.objects.create(organization=self.worker, name=f"Ota {i}")
+                child = MaterialCategory.objects.create(organization=self.worker, name=f"Ichki {i}", parent=parent)
+                _, e = make_employee(self.worker, self.region)
+                Material.objects.create(organization=self.worker, employee=e, category=child, name=f"M{i}", number=1)
+        for name in ("material", "materialcategory", "materialemployee"):
+            self._grow(make, f"/ivc_service_admin_panel/main/{name}/")
 
     def test_change_forms_do_not_render_every_employee_and_order(self):
         """Hujjat/ariza sahifasi bazadagi hamma xodim va arizani <select> ga chiqarmaydi (qotib qolishning sababi shu edi)."""

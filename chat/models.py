@@ -1,5 +1,6 @@
 from django.db import models
 
+from core.uploads import chat_path
 from main.models import Employee
 from .validators import validate_chat_attachment
 
@@ -106,7 +107,7 @@ class Message(models.Model):
     )
     body = models.TextField(blank=True)
     attachment = models.FileField(
-        upload_to="chat/%Y/%m/", null=True, blank=True, validators=[validate_chat_attachment],
+        upload_to=chat_path, null=True, blank=True, validators=[validate_chat_attachment],
     )
     is_ai = models.BooleanField(default=False, db_index=True)
 
@@ -126,6 +127,7 @@ class Message(models.Model):
         verbose_name = "Xabar"
         verbose_name_plural = "Xabarlar"
         ordering = ["date_creat"]
+        indexes = [models.Index(fields=["conversation", "date_creat"])]     # suhbat ochilishi va oxirgi xabar
 
     def __str__(self):
         who = "AI" if self.is_ai else (self.sender.full_name if self.sender_id else "-")

@@ -4,7 +4,6 @@ import tempfile
 
 import pymupdf
 from django.contrib import messages as dj_messages
-from django.contrib.auth.models import Permission
 from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient

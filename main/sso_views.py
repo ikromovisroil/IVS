@@ -326,7 +326,7 @@ def sso_exchange(request):
 
         mobile_login = request.session.get("MOBILE_LOGIN")
         request.mobile_login_flow = bool(mobile_login)
-        auth_login(request, employee.user)
+        auth_login(request, employee.user, backend="django.contrib.auth.backends.ModelBackend")
         request.session.pop("SSO_FLOW", None)
         # Android ilovadan boshlangan kirish: brauzerni ilovaga qaytaramiz (api/auth_views.py)
         if mobile_login:
@@ -350,9 +350,9 @@ def sso_exchange(request):
             },
             status=503,
         )
-    except Exception as e:
+    except Exception:
         logger.exception("SSO ERROR")
-        return JsonResponse({"status": "error", "message": f"SSO xatolik: {e}", "redirect": "/sso/login/"}, status=500)
+        return JsonResponse({"status": "error", "message": "Kirishda xatolik yuz berdi. Qaytadan urinib ko'ring.", "redirect": "/sso/login/"}, status=500)
 
 
 # -----------------------
@@ -511,9 +511,9 @@ def eimzo_return(request):
     except PermissionDenied as e:
         messages.info(request, str(e))
         return redirect("/")
-    except Exception as e:
+    except Exception:
         logger.exception("E-IMZO RETURN ERROR")
-        messages.info(request, f"E-IMZO xatolik: {e}")
+        messages.info(request, "Imzolashda xatolik yuz berdi. Qaytadan urinib ko'ring.")
         return redirect("/")
     finally:
         clear_session()
@@ -541,11 +541,13 @@ def exchange_code_for_token(code: str, code_verifier: str, redirect_uri: str) ->
             },
             timeout=20,
         )
-    except requests.exceptions.RequestException as e:
-        raise PermissionDenied(f"SSO ga ulanishda xatolik: {e}")
+    except requests.exceptions.RequestException:
+        logger.exception("SSO token serveriga ulanib bo'lmadi")
+        raise PermissionDenied("SSO serveriga ulanib bo'lmadi. Birozdan keyin qayta urinib ko'ring.")
 
     if r.status_code != 200:
-        raise PermissionDenied(f"SSO token olinmadi: {r.status_code} {r.text[:200]}")
+        logger.error("SSO token olinmadi: %s %s", r.status_code, r.text[:200])
+        raise PermissionDenied("SSO kirishni tasdiqlamadi. Qaytadan urinib ko'ring.")
 
     try:
         return r.json()

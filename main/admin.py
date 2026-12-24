@@ -257,7 +257,7 @@ class EmployeeAdmin(ExportMixin, admin.ModelAdmin):
 class EmployeePositionAdmin(admin.ModelAdmin):
     """Lavozim tarixi o'zi yoziladi; eski yoki xato davrni shu yerda tuzatish mumkin."""
     list_display = ("id", "employee", "organization_name", "department_name", "rank_name", "date_from", "date_to")
-    list_select_related = ("employee",)
+    list_select_related = ("employee", "rank")
     list_filter = ("date_from",)
     search_fields = ("employee__last_name", "employee__first_name", "employee__father_name", "rank_name", "department_name")
     autocomplete_fields = ("employee", "organization", "region", "department", "directorate", "division", "rank")
@@ -312,10 +312,18 @@ class StructureAdmin(admin.ModelAdmin):
 @admin.register(MaterialCategory)
 class MaterialCategoryAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "parent", "organization")
+    list_select_related = ("parent__parent", "organization")
     list_filter = ("organization",)
     search_fields = ("name", "organization__name")
     autocomplete_fields = ("organization",)
     raw_id_fields = ("parent",)
+
+
+class CategoryListFilter(admin.RelatedFieldListFilter):
+    """Kategoriya nomi "ota / ichki" ko'rinishida: otasi har biri uchun alohida so'ralmaydi."""
+
+    def field_choices(self, field, request, model_admin):
+        return [(c.pk, str(c)) for c in MaterialCategory.objects.select_related("parent").order_by("name")]
 
 
 @admin.register(Material)
@@ -324,8 +332,8 @@ class MaterialAdmin(admin.ModelAdmin):
         "id", "employee", "category", "name", "unit",
         "number", "code", "price", "year", "is_active", "date_creat", "date_edit"
     )
-    list_filter = ("organization", "category", "unit", "is_active", "date_creat")
-    list_select_related = ("employee", "category", "unit")
+    list_filter = ("organization", ("category", CategoryListFilter), "unit", "is_active", "date_creat")
+    list_select_related = ("employee", "category__parent", "unit")
     list_per_page = 50
     show_full_result_count = False
     search_fields = (
@@ -654,7 +662,7 @@ class LiableAdmin(admin.ModelAdmin):
 @admin.register(MaterialEmployee)
 class MaterialEmployeeAdmin(admin.ModelAdmin):
     list_display = ("id", "employee", "categories_list")
-    list_filter = ("category",)
+    list_filter = (("category", CategoryListFilter),)
     search_fields = (
         "employee__last_name", "employee__first_name",
         "category__name",

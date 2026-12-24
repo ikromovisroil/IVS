@@ -5,6 +5,7 @@ class CoreConfig(AppConfig):
     name = "core"
 
     def ready(self):
+        import core.login_guard  # noqa: F401 — signal
         import core.signals.audit_signals
         import core.signals.auth_audit
         import core.signals.notification_signals

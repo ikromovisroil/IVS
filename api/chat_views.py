@@ -37,7 +37,7 @@ from chat.services import (
     visible_messages,
 )
 from chat.validators import validate_chat_attachment
-from chat.views import _notify_recipients, _serialize_conversation
+from chat.views import _notify_recipients, serialize_conversations
 from main.models import Employee
 from main.push_views import send_push_notification
 
@@ -84,7 +84,7 @@ class ConversationsView(ChatBaseView):
 
     def get(self, request):
         emp = self.employee(request)
-        data = [_serialize_conversation(c, emp) for c in visible_conversations(emp)]
+        data = serialize_conversations(visible_conversations(emp), emp)
         data.sort(key=lambda c: c["last_message_at"] or "", reverse=True)
         return Response({"results": data})
 

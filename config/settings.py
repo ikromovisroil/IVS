@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     "channels",
 
     "jazzmin",
-    "csp",
     "django_celery_beat",
 
     "django.contrib.admin",
@@ -86,7 +85,6 @@ INSTALLED_APPS = [
 # MIDDLEWARE
 # =========================================================
 MIDDLEWARE = [
-    "csp.middleware.CSPMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -97,6 +95,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
 
     "django.middleware.csrf.CsrfViewMiddleware",
+    "core.middlewares.session_refresh.SessionRefreshMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "core.middlewares.search_apostrophe.SearchApostropheMiddleware",   # qidiruvda o'/g' -> o‘/g‘
@@ -207,6 +206,7 @@ else:
 # AUTH
 # =========================================================
 AUTHENTICATION_BACKENDS = [
+    "core.login_guard.LoginGuardBackend",     # ketma-ket xato parol — vaqtincha blok (birinchi turishi shart)
     "django.contrib.auth.backends.ModelBackend",
 ]
 
@@ -258,7 +258,14 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# Siqilgan (.gz/.br) nusxalar collectstatic paytida tayyorlanadi. Manifest varianti ataylab emas: u admin/jazzmin
+# CSS'idagi yo'q faylga havola uchun butun collectstatic'ni to'xtatadi.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+# Vite fayl nomida mazmun xeshi bor (index-AbC123.js): brauzer ularni 1 yil saqlaydi, yangilanishda nom o'zgaradi
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/static/spa/assets/.+-[\w-]{8,}\.\w+$"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -272,7 +279,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # SESSION / COOKIE
 # =========================================================
 SESSION_COOKIE_AGE = 60 * 60 * 6
-SESSION_SAVE_EVERY_REQUEST = True
+SESSION_SAVE_EVERY_REQUEST = False   # muddatni SessionRefreshMiddleware 5 daqiqada bir uzaytiradi
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -555,49 +562,6 @@ CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 # so'rov ichida darhol bajariladi (Redis'ga ulanmaydi, so'rov osilib qolmaydi). Productionda yoqilmaydi.
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_EAGER", False)
 CELERY_TASK_EAGER_PROPAGATES = False   # vazifadagi xato asosiy so'rovni buzmasin
-
-# =========================================================
-# CSP (django-csp 4.0+)
-# =========================================================
-# ESLATMA: bu REPORT_ONLY rejimda ishlaydi (hech narsani bloklamaydi, faqat
-# hisobot beradi). Productionda real himoya kerak bo'lsa, quyidagini
-# CONTENT_SECURITY_POLICY nomi bilan (REPORT_ONLY'siz) alohida qo'shing,
-# va "report-uri"/"report-to" ni ham belgilang, aks holda hisobotlar
-# hech qayerga yubormaydi.
-CONTENT_SECURITY_POLICY_REPORT_ONLY = {
-    "INCLUDE_NONCE_IN": ["script-src", "style-src"],
-    "DIRECTIVES": {
-        "default-src": ["'self'"],
-        "script-src": [
-            "'self'",
-            "https://cdn.jsdelivr.net",
-            "https://code.jquery.com",
-            "https://cdnjs.cloudflare.com",
-            "https://fonts.googleapis.com",
-        ],
-        "style-src": [
-            "'self'",
-            "https://fonts.googleapis.com",
-            "https://cdn.jsdelivr.net",
-            "https://cdnjs.cloudflare.com",
-        ],
-        "font-src": [
-            "'self'",
-            "https://fonts.gstatic.com",
-            "https://cdn.jsdelivr.net",
-            "https://cdnjs.cloudflare.com",
-        ],
-        "img-src": [
-            "'self'",
-            "data:",
-            "blob:",
-        ],
-        "connect-src": ["'self'"],
-        "object-src":  ["'none'"],
-        "base-uri":    ["'self'"],
-        "frame-ancestors": ["'none'"],
-    },
-}
 
 JAZZMIN_SETTINGS = {
     "site_title": "Admin Panel",

@@ -122,8 +122,8 @@ def visible_conversations(employee: Employee):
         .filter(Q(participant_1=employee) | Q(participant_2=employee) | Q(participants=employee))
         .exclude(hidden_for=employee)
         .distinct()
-        .select_related("participant_1", "participant_2")
-        .prefetch_related("participants")
+        .select_related("participant_1__chat_online_status", "participant_2__chat_online_status")
+        .prefetch_related("participants", "admins")
         .order_by("-date_edit")
     )
 
@@ -207,8 +207,34 @@ def unhide_conversation_for(conversation: Conversation, employee: Employee) -> N
     conversation.hidden_for.remove(employee)
 
 
-def unread_count(conversation: Conversation, employee: Employee) -> int:
-    return visible_messages(conversation, employee).filter(read_at__isnull=True).exclude(sender=employee).count()
+def _visible_in(conversations, employee: Employee):
+    """visible_messages() bilan bir xil qoida, lekin bir nechta suhbat uchun birdaniga."""
+    from django.db.models import F, OuterRef, Q, Subquery
+
+    cleared = ConversationClear.objects.filter(conversation=OuterRef("conversation"), employee=employee).values("cleared_at")[:1]
+    return (
+        Message.objects.filter(conversation__in=[c.id for c in conversations], is_deleted=False)
+        .annotate(_cleared=Subquery(cleared))
+        .filter(Q(_cleared__isnull=True) | Q(date_creat__gt=F("_cleared")))
+    )
+
+
+def last_messages(conversations, employee: Employee) -> dict:
+    """{suhbat id: oxirgi ko'rinadigan xabar}"""
+    from django.db.models import OuterRef, Subquery
+
+    newest = _visible_in(conversations, employee).filter(conversation=OuterRef("pk")).order_by("-date_creat", "-id").values("id")[:1]
+    ids = Conversation.objects.filter(id__in=[c.id for c in conversations]).annotate(_last=Subquery(newest)).values_list("_last", flat=True)
+    return {m.conversation_id: m for m in Message.objects.filter(id__in=[i for i in ids if i])}
+
+
+def unread_counts(conversations, employee: Employee) -> dict:
+    """{suhbat id: o'qilmagan xabarlar soni} — o'qilmagani yo'q suhbat kirmaydi"""
+    from django.db.models import Count
+
+    rows = (_visible_in(conversations, employee).filter(read_at__isnull=True).exclude(sender=employee)
+            .order_by().values("conversation").annotate(n=Count("id")))
+    return {r["conversation"]: r["n"] for r in rows}
 
 
 def mark_read(conversation: Conversation, employee: Employee):
@@ -244,7 +270,10 @@ def online_info(employee: Employee) -> dict:
     from django.utils import timezone
     from .models import OnlineStatus
 
-    status = OnlineStatus.objects.filter(employee=employee).first()
+    try:
+        status = employee.chat_online_status      # ro'yxatda select_related bilan keladi
+    except OnlineStatus.DoesNotExist:
+        status = None
     if not status:
         return {"online": False, "last_seen": None}
 

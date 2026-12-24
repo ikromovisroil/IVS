@@ -1,6 +1,5 @@
 from datetime import datetime, time
 from io import BytesIO
-from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Sum
 from django.http import HttpResponse

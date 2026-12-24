@@ -1,5 +1,8 @@
 import logging
 import os
+import secrets
+from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 import pymupdf
 from django.conf import settings
@@ -96,6 +99,40 @@ def _read_existing_file_bytes(deed):
         return None
 
 
+def _local_asset(url):
+    """
+    Hujjat ichidagi rasm havolasi -> diskdagi fayl (faqat o'z saytimizning /media/ va /static/ fayllari) yoki None.
+    Boshqa manzillarga server so'rov yubormaydi: aks holda matnga <img src="http://ichki-server/..."> qo'yib,
+    ichki tarmoqni ko'rish mumkin bo'lardi.
+    """
+    parsed = urlparse(url)
+    own = urlparse(getattr(settings, "SITE_BASE_URL", "") or "").netloc.lower()
+    if parsed.scheme not in ("http", "https") or not own or parsed.netloc.lower() != own:
+        return None
+    path = unquote(parsed.path)
+    for prefix, root in ((settings.MEDIA_URL, settings.MEDIA_ROOT), (settings.STATIC_URL, settings.STATIC_ROOT)):
+        if path.startswith(prefix):
+            root = Path(root).resolve()
+            target = (root / path[len(prefix):]).resolve()
+            return target if target.is_relative_to(root) and target.is_file() else None
+    return None
+
+
+def _pdf_url_fetcher():
+    from weasyprint.urls import URLFetcher
+
+    class LocalOnlyFetcher(URLFetcher):
+        def fetch(self, url, headers=None):
+            if url.startswith("data:"):
+                return super().fetch(url, headers)
+            asset = _local_asset(url)
+            if asset is None:
+                raise ValueError("Tashqi manzil PDF ga yuklanmaydi")
+            return super().fetch(asset.as_uri(), headers)
+
+    return LocalOnlyFetcher()
+
+
 def _html_to_pdf_bytes_weasyprint(body_html: str, orientation: str) -> bytes:
     from weasyprint import HTML, CSS
 
@@ -121,7 +158,7 @@ def _html_to_pdf_bytes_weasyprint(body_html: str, orientation: str) -> bytes:
     )
 
     try:
-        pdf_bytes = HTML(string=html).write_pdf(stylesheets=[css])
+        pdf_bytes = HTML(string=html, url_fetcher=_pdf_url_fetcher()).write_pdf(stylesheets=[css])
     except Exception as e:
         raise HtmlPdfError(f"PDF qilishda xatolik (weasyprint): {e}")
 
@@ -270,7 +307,7 @@ def _create_deed_for_order(order, request=None):
             logger.error("Order #%s uchun Deed PDF yaratilmadi: %s", order.id, e)
             raise
 
-        deed.file.save(f"order_{order.id}.pdf", ContentFile(pdf_bytes), save=False)
+        deed.file.save(f"order_{order.id}_{secrets.token_urlsafe(6)}.pdf", ContentFile(pdf_bytes), save=False)
         deed.save()
         deed.orders.add(order)
 
