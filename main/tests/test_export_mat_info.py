@@ -58,7 +58,7 @@ class MaterialReportXlsxTests(TestCase):
         self.assertEqual(self.client.get(URL, params).status_code, 200)
 
     def test_order_movement_shows_act(self):
-        """Ariza orqali berilgan materialda arizaning akti chiqadi; rad etilgan akt, talabnoma va qaytarish — yo'q."""
+        """Ariza orqali berilgan materialda ariza raqami va hujjati (akt/talabnoma) chiqadi; rad etilgani va qaytarishda — yo'q."""
         from main.models import Deed, Order
         mat = Material.objects.get(name="B material")
         with_act, without = (Order.objects.create(sender=self.emp) for _ in range(2))
@@ -70,8 +70,8 @@ class MaterialReportXlsxTests(TestCase):
         MaterialMovement.objects.create(material=mat, outcome=1, status="order", body=f"Ariza #{without.id} orqali berildi")
         rows = self.client.get("/api/v1/materials/report/", {"employee": self.emp.id}).json()["results"]
         moves = next(r for r in rows if r["id"] == mat.id)["movements"]
-        self.assertEqual([m["order_id"] for m in moves], [None, with_act.id, None, without.id])
-        self.assertEqual([len(m["acts"]) for m in moves], [0, 1, 0, 0])
+        self.assertEqual([m["order_id"] for m in moves], [None, with_act.id, with_act.id, without.id])
+        self.assertEqual([[a["type"] for a in m["acts"]] for m in moves], [[], ["Akt", "Talabnoma"], [], []])
         self.assertTrue(moves[1]["acts"][0]["signed"])
         self.assertTrue(moves[1]["acts"][0]["file"].endswith("deed/a.pdf"))
 

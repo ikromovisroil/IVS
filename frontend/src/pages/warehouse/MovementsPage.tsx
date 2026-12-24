@@ -143,21 +143,30 @@ export default function MovementsPage() {
             <DataTable
               rows={open.movements.map((m, i) => ({ ...m, i }))}
               getRowId={(m) => m.i}
-              rowHeight={52}
-              minWidth={920}
+              rowHeight={60}
+              minWidth={930}
               caption={t('Harakatlar')}
               columns={[
                 { key: 'i', label: t('T/r'), width: '6%', render: (m) => m.i + 1 },
-                { key: 'date', label: t('Sana'), width: '17%', render: (m) => dateTime.format(new Date(m.date)) },
+                { key: 'date', label: t('Sana'), width: '15%', render: (m) => dateTime.format(new Date(m.date)) },
                 { key: 'user', label: t('Kimdan'), width: '20%', render: (m) => m.user || '' },
                 { key: 'employee', label: t('Kimga'), width: '20%', render: (m) => m.employee || '' },
                 { key: 'income', label: t('Kirim'), width: '9%', align: 'right', render: (m) => m.income ?? 0 },
                 { key: 'outcome', label: t('Chiqim'), width: '9%', align: 'right', render: (m) => m.outcome ?? 0 },
-                { key: 'status', label: t('Holati'), render: (m) => <span title={m.body || undefined}>{lang === 'ru' && MOVEMENT_STATUS[m.status] ? t(MOVEMENT_STATUS[m.status]) : m.status_display}</span> },
+                {
+                  key: 'status',
+                  label: t('Holati'),
+                  render: (m) => (
+                    <div className="aui-cell-text" title={m.body || undefined}>
+                      <div>{lang === 'ru' && MOVEMENT_STATUS[m.status] ? t(MOVEMENT_STATUS[m.status]) : m.status_display}</div>
+                      {m.order_id && <div className="aui-cell-secondary">#{m.order_id}</div>}
+                    </div>
+                  ),
+                },
                 {
                   key: 'act',
-                  label: t('Akt'),
-                  width: 110,
+                  label: t('Hujjat'),
+                  width: 140,
                   render: (m) =>
                     m.acts.length > 0 && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -168,9 +177,9 @@ export default function MovementsPage() {
                             size="sm"
                             icon="ri-file-pdf-2-line"
                             title={`${t('Ariza')} #${m.order_id} · ${a.code ?? ''} · ${t(a.signed ? 'Imzolangan' : 'Kutilmoqda')}`}
-                            onClick={() => openPdf(a.file, `${t('Akt')} ${a.code ?? ''}`)}
+                            onClick={() => openPdf(a.file, `${t(a.type)} ${a.code ?? ''}`)}
                           >
-                            {t('Akt')}
+                            {t(a.type)}
                           </Button>
                         ))}
                       </div>

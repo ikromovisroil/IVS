@@ -52,21 +52,24 @@ def parse_period(params):
     return d1, d2
 
 
-def _given_order_id(mv):
-    """Ariza orqali BERILGAN (chiqim) harakatning ariza raqami; qaytarilgan yoki boshqa harakatda — None."""
-    if mv.status != "order" or not mv.outcome:
+def _movement_order_id(mv):
+    """Ariza bo'yicha harakatning (berildi yoki qaytarildi) ariza raqami; boshqa harakatda — None."""
+    if mv.status != "order":
         return None
     match = ORDER_BODY_RE.match(mv.body or "")
     return int(match.group(1)) if match else None
 
 
 def acts_by_order(order_ids):
-    """{ariza id: [akt, ...]} — rad etilmagan, fayli bor aktlar (bitta ariza akti ham, davr bo'yicha umumiy akt ham)."""
+    """
+    {ariza id: [hujjat, ...]} — arizaning rad etilmagan, fayli bor hujjatlari: akt (bitta ariza akti ham, davr bo'yicha
+    umumiy akt ham) yoki ombor arizasida talabnoma.
+    """
     out = {}
     if not order_ids:
         return out
     links = (
-        Deed.orders.through.objects.filter(order_id__in=order_ids, deed__status="act")
+        Deed.orders.through.objects.filter(order_id__in=order_ids, deed__status__in=("act", "petition"))
         .exclude(Q(deed__status_sender="rejected") | Q(deed__status_receiver="rejected"))
         .select_related("deed").order_by("deed_id")
     )
@@ -76,7 +79,7 @@ def acts_by_order(order_ids):
             continue
         signed = deed.status_sender == "approved" and (not deed.receiver_id or deed.status_receiver == "approved")
         out.setdefault(link.order_id, []).append(
-            {"id": deed.id, "code": deed.code, "file": deed.file.url, "signed": signed})
+            {"id": deed.id, "type": deed.get_status_display(), "code": deed.code, "file": deed.file.url, "signed": signed})
     return out
 
 
@@ -102,8 +105,8 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
     }
     movements_by_material = {}
     movements = list(movements_qs.select_related("employee", "user").order_by("date_creat"))
-    order_of = {mv.pk: _given_order_id(mv) for mv in movements}
-    acts = acts_by_order({pk for pk in order_of.values() if pk})
+    order_of = {mv.pk: _movement_order_id(mv) for mv in movements}
+    acts = acts_by_order({order_of[mv.pk] for mv in movements if order_of[mv.pk] and mv.outcome})
     for mv in movements:
         movements_by_material.setdefault(mv.material_id, []).append({
             "date": mv.date_creat,
@@ -115,7 +118,7 @@ def build_report(user, employee, employee_id, date1, date2, name=""):
             "status_display": mv.get_status_display(),
             "body": mv.body,
             "order_id": order_of[mv.pk],
-            "acts": acts.get(order_of[mv.pk], []),
+            "acts": acts.get(order_of[mv.pk], []) if mv.outcome else [],   # qaytarilgan materialda hujjat yo'q
         })
 
     materials = (
