@@ -9,6 +9,7 @@ import Page from '../../layout/Page'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DataState from '../../components/DataState'
 import Modal from '../../components/Modal'
+import RowClick from '../../components/RowClick'
 import SearchInput from '../../components/SearchInput'
 import { useToast } from '../../components/toast'
 import { API, api, withQuery } from '../../api/client'
@@ -293,15 +294,17 @@ export default function TechnicsPage() {
         empty={tableRows.length === 0}
         emptyText={hasFilters ? 'Filtrga mos uskuna topilmadi.' : "Hozircha uskuna yo'q."}
       >
-        <DataTable
-          rows={tableRows}
-          columns={columns}
-          getRowId={(r) => r.id}
-          rowHeight={64}
-          minWidth={1040}
-          rowActions={(r, e) => r.kind === 'tex' && setMenu({ row: r.tex, anchor: e.currentTarget as HTMLElement })}
-          caption={t("Texnika va uskunalar ro'yxati")}
-        />
+        <RowClick rows={tableRows} onOpen={(r) => r.kind === 'tex' && setActive({ row: r.tex, dialog: 'detail' })}>
+          <DataTable
+            rows={tableRows}
+            columns={columns}
+            getRowId={(r) => r.id}
+            rowHeight={64}
+            minWidth={1040}
+            rowActions={(r, e) => r.kind === 'tex' && setMenu({ row: r.tex, anchor: e.currentTarget as HTMLElement })}
+            caption={t("Texnika va uskunalar ro'yxati")}
+          />
+        </RowClick>
         {pageCount > 1 && (
           <div className="ivs-pager">
             <Pagination pageCount={pageCount} page={page} onChange={setPage} />

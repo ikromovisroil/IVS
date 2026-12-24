@@ -13,6 +13,7 @@ export default function RowClick<R>({ rows, onOpen, children }: RowClickProps<R>
   const handle = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (target.closest('button, a, input, select, textarea, label, [role="button"]')) return
+    if (window.getSelection()?.toString()) return // matn (S/R, I/R) nusxalash uchun belgilanmoqda
     const tr = target.closest('tbody tr')
     if (!tr) return
     const row = rows[Array.from(tr.parentElement?.children ?? []).indexOf(tr)]

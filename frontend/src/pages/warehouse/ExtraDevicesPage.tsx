@@ -9,6 +9,7 @@ import Page from '../../layout/Page'
 import ConfirmDialog from '../../components/ConfirmDialog'
 import DataState from '../../components/DataState'
 import Modal from '../../components/Modal'
+import RowClick from '../../components/RowClick'
 import SearchInput from '../../components/SearchInput'
 import { useToast } from '../../components/toast'
 import { api } from '../../api/client'
@@ -208,15 +209,17 @@ export default function ExtraDevicesPage() {
             empty={rows.length === 0}
             emptyText={hasFilters ? 'Filtrga mos qurilma topilmadi.' : "Hozircha qurilma yo'q."}
           >
-            <DataTable
-              rows={rows}
-              columns={columns}
-              getRowId={(r) => r.id}
-              rowHeight={60}
-              minWidth={920}
-              rowActions={(r, e) => setMenu({ row: r, anchor: e.currentTarget as HTMLElement })}
-              caption={t("Qo'shimcha qurilmalar ro'yxati")}
-            />
+            <RowClick rows={rows} onOpen={(r) => setActive({ row: r, dialog: 'detail' })}>
+              <DataTable
+                rows={rows}
+                columns={columns}
+                getRowId={(r) => r.id}
+                rowHeight={60}
+                minWidth={920}
+                rowActions={(r, e) => setMenu({ row: r, anchor: e.currentTarget as HTMLElement })}
+                caption={t("Qo'shimcha qurilmalar ro'yxati")}
+              />
+            </RowClick>
             {pageCount > 1 && (
               <div className="ivs-pager">
                 <Pagination pageCount={pageCount} page={page} onChange={setPage} />
