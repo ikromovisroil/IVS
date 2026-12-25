@@ -7,6 +7,7 @@ import { LANGS, useLang, useT } from '../i18n'
 import { avatarColor, initials } from '../lib/format'
 import { usePush } from '../lib/push'
 import { APP_STORE_URL, PLAY_STORE_URL } from '../lib/stores'
+import { setSeasonEnabled, useSeasonEnabled } from '../season'
 import { useTheme } from '../theme'
 import type { Theme } from '../theme'
 import './SettingsPanel.css'
@@ -28,6 +29,7 @@ export default function SettingsPanel({ open, onClose }: Props) {
   const t = useT()
   const { lang, setLang } = useLang()
   const { theme, setTheme } = useTheme()
+  const season = useSeasonEnabled()
   const push = usePush()
   const navigate = useNavigate()
   const titleId = useId()
@@ -167,6 +169,7 @@ export default function SettingsPanel({ open, onClose }: Props) {
                 </button>
               ))}
             </div>
+            <Switch label={t('Fasl bezaklari')} sub={t('Qishda qor, bahorda gullar, yozda quyosh, kuzda barglar')} checked={season} onChange={setSeasonEnabled} />
           </section>
         </div>
 

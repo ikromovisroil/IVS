@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { SSO_LOGIN_URL } from '../auth/me'
 import { LANGS, useLang, useT } from '../i18n'
 import type { Lang } from '../i18n'
+import SeasonDecor from '../components/SeasonDecor'
 import { APP_STORE_URL, PLAY_STORE_URL } from '../lib/stores'
 import './login.css'
 
@@ -188,6 +189,7 @@ export default function LoginPage() {
           <span />
           <span />
         </div>
+        <SeasonDecor panel />
 
         <div className="ivs-auth-side-body">
           <span className="ivs-auth-chip type-label-xs">

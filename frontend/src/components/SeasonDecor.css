@@ -1,0 +1,237 @@
+/* Fasl bezaklari (SeasonDecor). Faqat transform animatsiyasi — sahifa qayta chizilmaydi, eski kompyuterda ham yengil. */
+
+.ivs-season {
+  --ivs-snow: #7fabf5;
+  --ivs-fluff: #c9a96a;
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* modal (100) va xabarlardan pastda */
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+
+[data-theme='dark'] .ivs-season:not(.is-panel) {
+  --ivs-snow: #dbe8ff;
+  --ivs-fluff: #f3e6c4;
+}
+
+.ivs-season.is-panel {
+  --ivs-snow: #ffffff;
+  --ivs-fluff: #ffffff;
+  position: absolute;
+  z-index: 0;
+}
+
+.ivs-season-bit {
+  position: absolute;
+  top: 0;
+  aspect-ratio: 1;
+  transform: translate3d(0, -60px, 0);
+  animation: ivs-season-fall var(--ivs-fall) linear var(--ivs-fall-at) infinite;
+  will-change: transform;
+}
+
+.ivs-season-bit svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: ivs-season-sway var(--ivs-sway) ease-in-out var(--ivs-sway-at) infinite alternate;
+}
+
+.ivs-season-bit.is-far svg {
+  filter: blur(0.6px);
+}
+
+/* vh — container birliklarini bilmaydigan eski brauzerlar uchun */
+@keyframes ivs-season-fall {
+  to {
+    transform: translate3d(0, 105vh, 0);
+    transform: translate3d(0, calc(100cqh + 30px), 0);
+  }
+}
+
+@keyframes ivs-season-sway {
+  from {
+    transform: translate3d(calc(var(--ivs-drift) * -1), 0, 0) rotate(calc(var(--ivs-spin) * -1));
+  }
+  to {
+    transform: translate3d(var(--ivs-drift), 0, 0) rotate(var(--ivs-spin));
+  }
+}
+
+/* Gulbarg va barglar shamolda ag'darilib tushadi */
+.ivs-season:is(.is-spring, .is-autumn) .ivs-season-bit svg {
+  animation-name: ivs-season-flutter;
+}
+
+@keyframes ivs-season-flutter {
+  from {
+    transform: translate3d(calc(var(--ivs-drift) * -1), 0, 0) rotate(calc(var(--ivs-spin) * -1)) rotateY(-50deg);
+  }
+  to {
+    transform: translate3d(var(--ivs-drift), 0, 0) rotate(var(--ivs-spin)) rotateY(50deg);
+  }
+}
+
+/* Imkoniyatlar kartochkalari manzara ustida ham o'qilsin */
+[data-season] .ivs-auth-features li {
+  background: rgba(52, 92, 246, 0.86);
+}
+
+/* Yoz: uchqunlar pastdan yuqoriga suzadi, burchakda quyosh */
+.ivs-season.is-summer .ivs-season-bit {
+  animation-direction: reverse;
+}
+
+.ivs-season-scene {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 32%;
+}
+
+.ivs-season-garland {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+}
+
+.ivs-season-garland svg {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+}
+
+.ivs-season-bulb {
+  animation: ivs-season-twinkle 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes ivs-season-twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ivs-season-sun {
+  position: absolute;
+  top: -170px;
+  right: -170px;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(255, 205, 60, 0.75) 0 17%, rgba(255, 205, 60, 0.28) 24%, transparent 62%),
+    repeating-conic-gradient(rgba(255, 190, 40, 0.3) 0 9deg, transparent 9deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 25%, transparent 68%);
+  mask: radial-gradient(circle, #000 25%, transparent 68%);
+  animation: ivs-season-turn 120s linear infinite;
+}
+
+/* Ish sahifalarida quyosh xiraroq (ostida tugmalar bor); kirish sahifasida u faqat o'ngdagi panelda */
+.ivs-season:not(.is-panel) .ivs-season-sun {
+  opacity: 0.45;
+}
+
+@media (min-width: 1024px) {
+  :root:has(.ivs-auth-side) .ivs-season:not(.is-panel) .ivs-season-sun {
+    display: none;
+  }
+}
+
+.ivs-season.is-panel .ivs-season-sun {
+  background:
+    radial-gradient(circle, #ffd84a 0 18%, rgba(255, 216, 74, 0.35) 26%, transparent 62%),
+    repeating-conic-gradient(rgba(255, 216, 74, 0.5) 0 9deg, transparent 9deg 24deg);
+}
+
+@keyframes ivs-season-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ───── Logotipdagi belgi ───── */
+[data-season] :is(.aui-dside-logo, .aui-mhead-logo, .ivs-auth-brand-logo, .ivs-public-logo) {
+  position: relative;
+  overflow: visible;
+}
+
+[data-season] :is(.aui-dside-logo, .aui-mhead-logo, .ivs-auth-brand-logo, .ivs-public-logo)::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  background: var(--ivs-season-mark) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(20, 30, 80, 0.3));
+  pointer-events: none;
+}
+
+[data-season='newyear'] :is(.aui-dside-logo, .aui-mhead-logo, .ivs-auth-brand-logo, .ivs-public-logo)::after {
+  top: -13px;
+  right: -9px;
+  width: 30px;
+  height: 30px;
+  transform: rotate(14deg);
+}
+
+[data-season='newyear'] {
+  --ivs-season-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 23C5 11 13 4 21 5c5 1 7 6 7 11l-4-3c1 4 1 7 1 10Z' fill='%23e5273d'/%3E%3Crect x='2' y='21' width='25' height='7' rx='3.5' fill='%23fff' stroke='%23dbe3f5'/%3E%3Ccircle cx='28' cy='17' r='3.6' fill='%23fff' stroke='%23dbe3f5'/%3E%3C/svg%3E");
+}
+
+[data-season='winter'] {
+  --ivs-season-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23fff'/%3E%3Cpath d='M12 4v16M5 8l14 8M19 8 5 16M10 5l2 2 2-2M10 19l2-2 2 2' fill='none' stroke='%233b82f6' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+[data-season='spring'] {
+  --ivs-season-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23ff7fb0' stroke='%23fff' stroke-width='.8'%3E%3Ccircle cx='12' cy='6' r='4.6'/%3E%3Ccircle cx='17.7' cy='10.1' r='4.6'/%3E%3Ccircle cx='15.5' cy='16.9' r='4.6'/%3E%3Ccircle cx='8.5' cy='16.9' r='4.6'/%3E%3Ccircle cx='6.3' cy='10.1' r='4.6'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='3.6' fill='%23ffd166'/%3E%3C/svg%3E");
+}
+
+[data-season='summer'] {
+  --ivs-season-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22M1 12h22M4.2 4.2l15.6 15.6M19.8 4.2 4.2 19.8' stroke='%23ffb020' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='12' r='6.5' fill='%23ffcf33' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+[data-season='autumn'] {
+  --ivs-season-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21 3C10 2 3 8 4 19c11 1 18-5 17-16Z' fill='%23f2921b' stroke='%23fff'/%3E%3Cpath d='M2.5 21.5 15.5 8.5' stroke='%238a3f12' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Harakat kamaytirilgan qurilmada faqat logotipdagi belgi qoladi; chop etishda bezak yo'q */
+@media (prefers-reduced-motion: reduce) {
+  .ivs-season-bit {
+    display: none;
+  }
+
+  .ivs-season-sun,
+  .ivs-season-bulb {
+    animation: none;
+  }
+}
+
+@media print {
+  .ivs-season {
+    display: none;
+  }
+}
+
+/* Telefonda ekran kichik: zarralarning yarmi yetadi */
+@media (max-width: 767.98px) {
+  .ivs-season-bit:nth-of-type(8n + 5),
+  .ivs-season-bit:nth-of-type(8n + 6),
+  .ivs-season-bit:nth-of-type(8n + 7),
+  .ivs-season-bit:nth-of-type(8n + 8) {
+    display: none;
+  }
+
+  .ivs-season-sun {
+    top: -120px;
+    right: -120px;
+    width: 280px;
+    height: 280px;
+  }
+}

@@ -3,6 +3,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import RequireAuth from './auth/RequireAuth'
 import { useMe } from './auth/me'
+import SeasonDecor from './components/SeasonDecor'
 import SettingsProvider from './components/SettingsProvider'
 import PdfViewerHost from './components/PdfViewer'
 import ToastProvider from './components/ToastProvider'
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
+        <SeasonDecor />
         <ToastProvider>
           <BrowserRouter basename={BASENAME}>
             <PdfViewerHost />

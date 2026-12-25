@@ -38,6 +38,8 @@ const ru: Record<string, string> = {
   'Kunduzgi ish uchun': 'Для работы днём',
   'Ko‘zni kamroq charchatadi': 'Меньше утомляет глаза',
   'Qurilma sozlamasiga ergashadi': 'Как в настройках устройства',
+  'Fasl bezaklari': 'Сезонное оформление',
+  'Qishda qor, bahorda gullar, yozda quyosh, kuzda barglar': 'Зимой снег, весной цветы, летом солнце, осенью листья',
   'Telegram bot': 'Telegram-бот',
   'Mobil ilova': 'Мобильное приложение',
   'Yangi tabda ochish': 'Открыть в новой вкладке',
